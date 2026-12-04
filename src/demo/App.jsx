@@ -38,7 +38,7 @@ export default function App() {
   const [menu, setMenu] = useState(false)
   const [session, setSession] = useState(undefined)
   const [offline, setOffline] = useState('')
-  const role = session?.role
+  const role = session?.user?.role
   const shared = useAudit(role)
   const result = useMemo(() => (shared.audit ? compute(shared.audit) : null), [shared.audit])
 
@@ -63,7 +63,7 @@ export default function App() {
 
   if (session === undefined) return <p className="loading" role="status">Starting…</p>
   if (!role) return <Login offline={offline} onEnter={async () => { location.hash = '#/manual'; await check() }} />
-  const signOut = async () => { await shared.flush(); await api('logout', {}).catch(() => {}); setSession({ role: null }) }
+  const signOut = async () => { await shared.flush(); await api('logout', {}).catch(() => {}); setSession({ user: null, ai: null }) }
 
   if (model?.error) return <p className="loading" role="alert">Could not load the data: {model.error}</p>
   if (!data || !result) return <p className="loading" role="status">{shared.status || 'Loading plant data…'}</p>
@@ -72,7 +72,7 @@ export default function App() {
   const items = groups.flatMap(([, list]) => list)
   const [current, title] = items.find(([id]) => id === page) ?? items[0]
   const { pending } = data
-  const user = USERS[role]
+  const user = { ...USERS[role], name: session.user.name }
   const View = FILTERED[current]
   const resolve = (id, how) => setSaved((s) => ({ ...s, resolved: { ...s.resolved, [id]: how } }))
   const addRows = (rows) => setSaved((s) => ({ ...s, added: [...data.imported, ...rows] }))

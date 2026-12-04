@@ -58,10 +58,10 @@ test('server: login, role rules and stale saves', async () => {
   }
   try {
     assert.equal((await call('audit')).status, 401)
-    assert.equal((await call('login', { body: { role: 'auditor', password: 'wrong' } })).status, 401)
-    assert.equal((await call('login', { body: { role: '__proto__', password: 'x' } })).status, 401)
-    const manager = (await call('login', { body: { role: 'manager', password: 'm-test' } })).cookie
-    const auditor = (await call('login', { body: { role: 'auditor', password: 'a-test' } })).cookie
+    assert.equal((await call('login', { body: { username: 'auditor', password: 'wrong' } })).status, 401)
+    assert.equal((await call('login', { body: { username: '__proto__', password: 'x' } })).status, 401)
+    const manager = (await call('login', { body: { username: 'manager', password: 'm-test' } })).cookie
+    const auditor = (await call('login', { body: { username: 'auditor', password: 'a-test' } })).cookie
     assert.equal((await call('approve', { cookie: manager, body: { name: 'x' } })).status, 403)
     assert.equal((await call('ai', { cookie: manager, body: {} })).status, 403)
     const signed = (await call('approve', { cookie: auditor, body: { name: 'A. Auditor' } })).data

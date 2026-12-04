@@ -3,6 +3,7 @@ import { applyEdit } from './rules.js'
 import { BLANK, SAMPLE } from './sample.js'
 
 const KEY = 'karbon-audit-demo'
+const NAMES = { manager: 'Ramesh Nandkumar', auditor: 'Priya Sharma' }
 const fail = (status, message) => Object.assign(new Error(message), { status })
 const load = () => {
   try {
@@ -22,8 +23,9 @@ export async function staticApi(path, body) {
   const store = (audit) => { save({ version: state.version + 1, audit }); return { version: state.version, audit: structuredClone(state.audit) } }
   const auditorOnly = () => { if (state.role !== 'auditor') throw fail(403, 'Only the auditor can do this') }
 
-  if (path === 'me') return { role: state.role, ai: null }
-  if (path === 'login') { save({ role: body.role === 'auditor' ? 'auditor' : 'manager' }); return { role: state.role } }
+  const user = () => (state.role ? { username: state.role, name: NAMES[state.role], role: state.role } : null)
+  if (path === 'me') return { user: user(), ai: null }
+  if (path === 'login') { save({ role: body.role === 'auditor' ? 'auditor' : 'manager' }); return { user: user() } }
   if (path === 'logout') { save({ role: null }); return {} }
   if (!state.role) throw fail(401, 'Sign in first')
   if (path === 'audit' && body === undefined) return { version: state.version, audit: structuredClone(state.audit) }

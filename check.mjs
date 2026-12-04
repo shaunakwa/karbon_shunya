@@ -61,8 +61,8 @@ for (const width of [1280, 360]) {
   const shot = (name) => page.screenshot({ path: `.screenshots/${width}-${name}.png`, fullPage: true })
   const drawn = () => page.locator('canvas').evaluateAll((list) => list.filter((c) => c.getContext('2d').getImageData(0, 0, c.width, c.height).data.some((v) => v)).length)
   const signIn = async (role, password) => {
-    await page.getByRole('radio', { name: new RegExp(`^${role}`) }).check()
-    await page.getByLabel('Password').fill(password)
+    await page.locator('label.lg-account', { hasText: role === 'manager' ? 'Energy Manager' : 'Auditor' }).click()
+    await page.getByLabel('Password', { exact: true }).fill(password)
     await page.getByRole('button', { name: 'Sign in' }).click()
     await page.getByRole('heading', { name: 'Report details' }).waitFor({ timeout: 8000 })
   }
@@ -77,7 +77,7 @@ for (const width of [1280, 360]) {
     await page.goto(base, { waitUntil: 'networkidle' })
     const advertised = Number((await page.locator('.big').textContent()).split(' ')[0])
     await page.goto(`${base}app/`, { waitUntil: 'networkidle' })
-    await signIn('Auditor', 'a-check')
+    await signIn('auditor', 'a-check')
 
     // Audit module: lands on manual input, then dashboard and report.
     await page.getByRole('heading', { name: 'Report details' }).waitFor({ timeout: 5000 })
@@ -219,7 +219,7 @@ for (const width of [1280, 360]) {
     expect((await total()) === start && (await rows()) === 4, 'reset failed')
 
     await signOut()
-    await signIn('Energy Manager', 'm-check')
+    await signIn('manager', 'm-check')
     await go('Ledger overview')
     expect((await rows()) === 0, 'energy manager can approve')
     await go('Meter data')
@@ -241,7 +241,7 @@ for (const width of [1280, 360]) {
     await go('Ledger overview')
     expect((await total()) === start, 'unapproved entry changed the total')
     await signOut()
-    await signIn('Auditor', 'a-check')
+    await signIn('auditor', 'a-check')
     await go('Approvals')
     await page.reload({ waitUntil: 'networkidle' })
     const waiting = async () => Number(await page.getByTestId('pending').textContent())
@@ -291,8 +291,7 @@ if (local) {
   })
   try {
     await page.goto('https://demo.github.io/repo/app/', { waitUntil: 'networkidle' })
-    await page.getByRole('radio', { name: /^Auditor/ }).check()
-    await page.getByRole('button', { name: 'Sign in' }).click()
+    await page.getByRole('button', { name: /^Auditor/ }).click()
     await page.getByRole('heading', { name: 'Report details' }).waitFor({ timeout: 8000 })
     await page.getByLabel('Client / designated consumer').fill('Static Check Plant')
     await page.getByText('Saved', { exact: true }).waitFor({ timeout: 5000 })

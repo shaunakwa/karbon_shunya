@@ -60,7 +60,7 @@ export async function draft(audit) {
 
 // Busy or rate-limited models are common on Gemini, so try the next one before giving up.
 async function gemini(audit) {
-  const models = [...new Set([process.env.GEMINI_MODEL || 'gemini-3.8-flash', 'gemini-3.5-flash', 'gemini-flash-lite-latest'])]
+  const models = [...new Set([process.env.GEMINI_MODEL || 'gemini-3.6-flash', 'gemini-3.5-flash', 'gemini-flash-lite-latest'])]
   const deadline = AbortSignal.timeout(280000)
   let last
   for (const model of models) {

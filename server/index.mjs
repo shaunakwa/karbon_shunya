@@ -1,6 +1,6 @@
-// Local API and static server: login, shared audit storage (SQLite) and the AI drafting call.
+// Local API and static server: accounts and sessions (SQLite), shared audit storage and the AI drafting call.
 import { createServer } from 'node:http'
-import { createHash, randomBytes, timingSafeEqual } from 'node:crypto'
+import { randomBytes, scryptSync, timingSafeEqual } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, statSync } from 'node:fs'
 import { extname, join, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -16,21 +16,64 @@ if (existsSync(join(root, '.env'))) process.loadEnvFile(join(root, '.env'))
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.csv': 'text/csv', '.pdf': 'application/pdf', '.xlsx': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }
 const MAX_BODY = 2 * 1024 * 1024
 const AUDITOR_ONLY = ['ai', 'approval']
+const SESSION_MS = 8 * 60 * 60 * 1000
 const fail = (status, message) => Object.assign(new Error(message), { status })
+
+// Accounts are seeded from .env on every start, so the passwords there are the source of truth.
+const SEED_USERS = [
+  { username: 'manager', name: 'Ramesh Nandkumar', role: 'manager', env: 'MANAGER_PASSWORD' },
+  { username: 'auditor', name: 'Priya Sharma', role: 'auditor', env: 'AUDITOR_PASSWORD' },
+]
+
+export const hashPassword = (password) => {
+  const salt = randomBytes(16).toString('hex')
+  return `scrypt$${salt}$${scryptSync(password, salt, 64).toString('hex')}`
+}
+export const verifyPassword = (password, stored) => {
+  const [, salt, hex] = String(stored).split('$')
+  const want = Buffer.from(hex ?? '', 'hex')
+  const got = scryptSync(password, salt ?? '', 64)
+  return want.length === got.length && timingSafeEqual(got, want)
+}
+const DUMMY_HASH = hashPassword(randomBytes(12).toString('hex')) // checked when the user is unknown, so timing does not reveal accounts
 
 export function start({ port = Number(process.env.PORT) || 8787, database = join(root, 'private', 'audit.db') } = {}) {
   if (database !== ':memory:') mkdirSync(resolve(database, '..'), { recursive: true })
   const db = new DatabaseSync(database)
   db.exec('CREATE TABLE IF NOT EXISTS audit (id INTEGER PRIMARY KEY CHECK (id = 1), version INTEGER NOT NULL, data TEXT NOT NULL)')
+  db.exec(`CREATE TABLE IF NOT EXISTS users (
+    id INTEGER PRIMARY KEY,
+    username TEXT UNIQUE NOT NULL,
+    name TEXT NOT NULL,
+    role TEXT NOT NULL CHECK (role IN ('manager', 'auditor')),
+    password_hash TEXT NOT NULL)`)
+  db.exec('CREATE TABLE IF NOT EXISTS sessions (token TEXT PRIMARY KEY, username TEXT NOT NULL, expires INTEGER NOT NULL)')
   db.prepare('INSERT OR IGNORE INTO audit VALUES (1, 1, ?)').run(JSON.stringify(SAMPLE))
+  for (const u of SEED_USERS) {
+    const password = process.env[u.env]
+    if (!password) continue
+    db.prepare(`INSERT INTO users (username, name, role, password_hash) VALUES (?, ?, ?, ?)
+      ON CONFLICT(username) DO UPDATE SET name = excluded.name, role = excluded.role, password_hash = excluded.password_hash`)
+      .run(u.username, u.name, u.role, hashPassword(password))
+  }
+  db.prepare('DELETE FROM sessions WHERE expires < ?').run(Date.now())
+
   const read = () => { const row = db.prepare('SELECT version, data FROM audit').get(); return { version: row.version, audit: JSON.parse(row.data) } }
   const write = (audit) => { db.prepare('UPDATE audit SET version = version + 1, data = ?').run(JSON.stringify(audit)); return read() }
-  const sessions = new Map()
   const attempts = new Map()
 
-  const passwords = () => ({ manager: process.env.MANAGER_PASSWORD, auditor: process.env.AUDITOR_PASSWORD })
-  const same = (a, b) => timingSafeEqual(createHash('sha256').update(a).digest(), createHash('sha256').update(b).digest())
   const token = (req) => /(?:^|;\s*)ks=([a-f0-9]{64})/.exec(req.headers.cookie ?? '')?.[1]
+  const publicUser = (u) => ({ username: u.username, name: u.name, role: u.role })
+  // The signed-in user, or null. Expired sessions are removed when found.
+  function currentUser(req) {
+    const t = token(req)
+    if (!t) return null
+    const s = db.prepare('SELECT username, expires FROM sessions WHERE token = ?').get(t)
+    if (!s) return null
+    if (s.expires < Date.now()) { db.prepare('DELETE FROM sessions WHERE token = ?').run(t); return null }
+    const u = db.prepare('SELECT username, name, role FROM users WHERE username = ?').get(s.username)
+    return u ? publicUser(u) : null
+  }
 
   async function body(req) {
     // JSON only: a cross-site form post cannot send this content type.
@@ -53,23 +96,32 @@ export function start({ port = Number(process.env.PORT) || 8787, database = join
 
   async function api(req, res, path) {
     const send = (data, status = 200, headers = {}) => { res.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', ...headers }); res.end(JSON.stringify(data)) }
+
     if (path === '/api/login' && req.method === 'POST') {
-      const { role, password } = await body(req)
-      const recent = (attempts.get(role) ?? []).filter((t) => Date.now() - t < 60000)
+      const { username, password } = await body(req)
+      const key = String(username ?? '').trim().toLowerCase().slice(0, 64)
+      const recent = (attempts.get(key) ?? []).filter((t) => Date.now() - t < 60000)
       if (recent.length >= 10) throw fail(429, 'Too many attempts. Wait a minute.')
-      const expected = Object.hasOwn(passwords(), role) ? passwords()[role] : null
-      if (!expected || typeof password !== 'string' || !same(password, expected)) {
-        attempts.set(role, [...recent, Date.now()])
-        throw fail(401, 'Wrong role or password')
+      const row = db.prepare('SELECT * FROM users WHERE username = ?').get(key)
+      const ok = typeof password === 'string' && password.length > 0 && verifyPassword(password, row?.password_hash ?? DUMMY_HASH)
+      if (!row || !ok) {
+        attempts.set(key, [...recent, Date.now()])
+        throw fail(401, 'Wrong username or password')
       }
+      attempts.delete(key)
       const id = randomBytes(32).toString('hex')
-      sessions.set(id, role)
-      return send({ role }, 200, { 'Set-Cookie': `ks=${id}; HttpOnly; SameSite=Strict; Path=/; Max-Age=28800` })
+      db.prepare('INSERT INTO sessions (token, username, expires) VALUES (?, ?, ?)').run(id, row.username, Date.now() + SESSION_MS)
+      return send({ user: publicUser(row) }, 200, { 'Set-Cookie': `ks=${id}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${SESSION_MS / 1000}` })
     }
-    const role = sessions.get(token(req))
-    if (path === '/api/me') return send({ role: role ?? null, ai: provider() })
+
+    const user = currentUser(req)
+    const role = user?.role
+    if (path === '/api/me') return send({ user, ai: provider() })
     if (!role) throw fail(401, 'Sign in first')
-    if (path === '/api/logout' && req.method === 'POST') { sessions.delete(token(req)); return send({}, 200, { 'Set-Cookie': 'ks=; Path=/; Max-Age=0' }) }
+    if (path === '/api/logout' && req.method === 'POST') {
+      db.prepare('DELETE FROM sessions WHERE token = ?').run(token(req))
+      return send({}, 200, { 'Set-Cookie': 'ks=; Path=/; Max-Age=0' })
+    }
     if (path === '/api/audit' && req.method === 'GET') return send(read())
     if (path === '/api/audit' && req.method === 'PUT') {
       const { version, audit } = await body(req)
