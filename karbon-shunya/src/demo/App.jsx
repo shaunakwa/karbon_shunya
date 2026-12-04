@@ -1,0 +1,176 @@
+import { useEffect, useMemo, useState } from 'react'
+import Brand from '../Brand.jsx'
+import Dashboard from './Dashboard.jsx'
+import DataInput from './DataInput.jsx'
+import Approvals from './Approvals.jsx'
+import Analytics from './Analytics.jsx'
+import Esg from './Esg.jsx'
+import Machines from './Machines.jsx'
+import Lca from './Lca.jsx'
+import { loadLca } from '../lca/loadLca.js'
+import { NAV, PERIODS, SHIFTS, USERS } from './config.js'
+import { buildData, emptyFilters, parseState } from './logic.js'
+import { loadModel } from '../data/model.js'
+
+const KEY = 'karbon-demo'
+const FILTERED = { analytics: Analytics, esg: Esg, machines: Machines }
+const load = () => {
+  try { return parseState(localStorage.getItem(KEY)) } catch { return parseState(null) }
+}
+const pageFromHash = () => location.hash.replace('#/', '') || 'dashboard'
+// app/ sits one level below the site root, in dev and on GitHub Pages alike.
+const DATA_URL = new URL('../data/', location.href)
+
+export default function App() {
+  const [saved, setSaved] = useState(load)
+  const [page, setPage] = useState(pageFromHash)
+  const [filters, setFilters] = useState(emptyFilters)
+  const [model, setModel] = useState(null)
+  const [lca, setLca] = useState(null)
+  const [failure, setFailure] = useState('')
+  const [menu, setMenu] = useState(false)
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(KEY, JSON.stringify(saved))
+      setFailure('')
+    } catch { setFailure('This browser could not save your changes; they will be lost on reload.') }
+  }, [saved])
+  useEffect(() => { loadModel(DATA_URL).then(setModel, (e) => setModel({ error: e.message })) }, [])
+  useEffect(() => { if (model && !model.error) loadLca(DATA_URL, model).then(setLca, () => setLca({ error: true })) }, [model])
+
+  const data = useMemo(() => (model && !model.error ? buildData(model, saved) : null), [model, saved])
+
+  useEffect(() => {
+    const onHash = () => { setPage(pageFromHash()); setMenu(false); scrollTo(0, 0) }
+    addEventListener('hashchange', onHash)
+    return () => removeEventListener('hashchange', onHash)
+  }, [])
+
+  const setRole = (role) => setSaved((s) => ({ ...s, role }))
+  if (!saved.role) return <Login onEnter={(role) => { location.hash = '#/dashboard'; setRole(role) }} />
+
+  if (model?.error) return <p className="loading" role="alert">Could not load the data: {model.error}</p>
+  if (!data) return <p className="loading" role="status">Loading plant data…</p>
+
+  const groups = NAV[saved.role]
+  const items = groups.flatMap(([, list]) => list)
+  const [current, title] = items.find(([id]) => id === page) ?? items[0]
+  const { pending } = data
+  const user = USERS[saved.role]
+  const View = FILTERED[current]
+  const resolve = (id, how) => setSaved((s) => ({ ...s, resolved: { ...s.resolved, [id]: how } }))
+  const addRows = (rows) => setSaved((s) => ({ ...s, added: [...data.imported, ...rows] }))
+  const submit = (row) => setSaved((s) => ({ ...s, submitted: [...s.submitted,
+    { id: `u${Date.now()}`, by: user.short, at: new Date().toLocaleString('sv-SE').slice(0, 16), row }] }))
+  const options = {
+    machine: ['Machine', [['', 'All machines'], ...model.machines.map((m) => [m.asset_id, m.name])]],
+    shift: ['Shift', [['', 'All shifts'], ...SHIFTS]],
+    job: ['Job', [['', 'All jobs'], ...[...new Set([...model.jobs.map((j) => j.job_id), ...data.imported.map((r) => r.job_id).filter(Boolean)])]
+      .map((id) => [id, [id, model.jobs.find((j) => j.job_id === id)?.description].filter(Boolean).join(' · ')])]],
+    period: ['Period', PERIODS.map((p) => [p, p])],
+  }
+
+  return (
+    <div className="shell">
+      <aside className={menu ? 'rail show' : 'rail'}>
+        <Brand href="../" />
+        <nav aria-label="Dashboard">
+          {groups.map(([group, list]) => (
+            <div key={group}>
+              <p className="nav-label">{group}</p>
+              {list.map(([id, label]) => (
+                <a key={id} className="nav-item" href={`#/${id}`} aria-current={id === current ? 'page' : undefined} onClick={() => setMenu(false)}>
+                  {label}
+                  {id === 'approvals' && pending.length > 0 && <span className="badge">{pending.length}</span>}
+                </a>
+              ))}
+            </div>
+          ))}
+        </nav>
+        <div className="rail-foot">
+          <div className="user">
+            <span className="avatar" aria-hidden="true">{user.initials}</span>
+            <div><b>{user.name}</b><small>{user.title}</small></div>
+          </div>
+          <button className="nav-item" onClick={() => setSaved((s) => ({ ...s, resolved: {}, added: [], submitted: [] }))}>Reset demo data</button>
+          <button className="nav-item" onClick={() => setRole(null)}>Sign out</button>
+        </div>
+      </aside>
+      <div className="main">
+        <div className="topbar">
+          <button className="menu-toggle" aria-expanded={menu} onClick={() => setMenu(!menu)}>Menu</button>
+          <h1><small>Apex Precision Manufacturing</small>{title}</h1>
+          {(current === 'dashboard' || View) && (
+            <div className="filters">
+              {Object.entries(options).map(([key, [label, list]]) => (
+                <label key={key}>{label}
+                  <select value={filters[key]} onChange={(e) => setFilters({ ...filters, [key]: e.target.value })}>
+                    {list.map(([value, name]) => <option key={value} value={value}>{name}</option>)}
+                  </select>
+                </label>
+              ))}
+            </div>
+          )}
+          <div className="role-switch" role="group" aria-label="Demo: switch role">
+            {['admin', 'operator'].map((r) => (
+              <button key={r} aria-pressed={saved.role === r} onClick={() => setRole(r)}>{r === 'admin' ? 'Admin' : 'Operator'}</button>
+            ))}
+          </div>
+        </div>
+        <main className="content">
+          {failure && <p className="problem" role="alert">{failure}</p>}
+          {current === 'dashboard'
+            ? <Dashboard data={data} model={model} filters={filters} role={saved.role} resolve={resolve} />
+            : current === 'input'
+            ? <DataInput key={saved.role} role={saved.role} data={data} model={model} addRows={addRows} submit={submit} base={DATA_URL} />
+            : current === 'approvals'
+            ? <Approvals data={data} model={model} resolve={resolve} />
+            : current === 'lca'
+            ? (lca && !lca.error ? <Lca data={data} lca={lca} /> : <p className="loading" role="status">Loading product data…</p>)
+            : View
+            ? <View data={data} model={model} filters={filters} />
+            : <div className="card empty"><h2>{title}</h2><p>This page is coming in a later build step.</p><a className="btn" href="#/dashboard">Back to dashboard</a></div>}
+        </main>
+      </div>
+    </div>
+  )
+}
+
+function Login({ onEnter }) {
+  const [role, setRole] = useState('admin')
+  const roles = [
+    ['admin', 'Admin', 'Approve and upload data, view all analytics and reports.'],
+    ['operator', 'Production Operator', 'Enter production and machine data for your shift.'],
+  ]
+  return (
+    <div className="login">
+      <div className="login-brand">
+        <Brand href="../" />
+        <div>
+          <p className="kicker">Carbon intelligence for manufacturing MSMEs</p>
+          <h2>Measure every machine. Report to every standard.</h2>
+        </div>
+        <p className="muted">Prototype running on synthetic sample data.</p>
+      </div>
+      <form className="login-form" onSubmit={(e) => { e.preventDefault(); onEnter(role) }}>
+        <div>
+          <a className="back" href="../">← Home</a>
+          <h1>Sign in to your plant</h1>
+          <p className="muted">Select how you'll be working today.</p>
+          <fieldset className="roles">
+            <legend className="sr">Role</legend>
+            {roles.map(([id, name, desc]) => (
+              <label key={id} className="role">
+                <input type="radio" name="role" checked={role === id} onChange={() => setRole(id)} />
+                <b>{name}</b><span>{desc}</span>
+              </label>
+            ))}
+          </fieldset>
+          <p className="muted">Demo account: {USERS[role].email}. No password needed.</p>
+          <button className="btn">Enter plant</button>
+        </div>
+      </form>
+    </div>
+  )
+}
