@@ -15,4 +15,4 @@ Pushing to main builds, checks and deploys through GitHub Actions.
 
 ## Energy audit module
 
-Needs the local server (`npm start`): it handles sign-in, stores the shared audit in `private/audit.db` and calls the AI API (Google Gemini or Claude, whichever key is in `.env`). GitHub Pages alone cannot run it. The AI instructions are in `server/prompt.md`. For development run `npm run api` and `npm run dev` side by side.
+Needs the local server (`npm start`): it handles sign-in, stores the shared audit in `private/audit.db` and calls the AI API (Google Gemini or Claude, whichever key is in `.env`). On GitHub Pages the app runs as a browser-only demo instead: no passwords, no AI drafting, data kept in that browser. The AI instructions are in `server/prompt.md`. For development run `npm run api` and `npm run dev` side by side.

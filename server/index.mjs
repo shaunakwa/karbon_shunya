@@ -8,6 +8,7 @@ import { DatabaseSync } from 'node:sqlite'
 import Anthropic from '@anthropic-ai/sdk'
 import { SAMPLE, BLANK } from '../src/audit/sample.js'
 import { draft, provider } from './ai.mjs'
+import { applyEdit } from '../src/audit/rules.js'
 
 const root = fileURLToPath(new URL('..', import.meta.url))
 if (existsSync(join(root, '.env'))) process.loadEnvFile(join(root, '.env'))
@@ -75,16 +76,7 @@ export function start({ port = Number(process.env.PORT) || 8787, database = join
       const now = read()
       if (version !== now.version) throw fail(409, 'Someone else saved first. Reload the page.')
       if (!valid(audit)) throw fail(400, 'The audit data is incomplete')
-      const next = { ...audit }
-      if (role !== 'auditor') {
-        next.ai = now.audit.ai
-        // Only the auditor accepts a measure; an edited measure goes back to draft.
-        next.encon = audit.encon.map((m) => (now.audit.encon.some((o) => JSON.stringify(o) === JSON.stringify(m)) ? m : { ...m, status: 'draft' }))
-      }
-      // Any change to the content withdraws an earlier sign-off.
-      const content = (a) => JSON.stringify({ ...a, approval: null })
-      next.approval = content(next) === content(now.audit) ? now.audit.approval : null
-      return send(write(next))
+      return send(write(applyEdit(role, now.audit, audit)))
     }
     if (path === '/api/reset' && req.method === 'POST') {
       if (role !== 'auditor') throw fail(403, 'Only the auditor can reset the audit')

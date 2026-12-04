@@ -1,5 +1,5 @@
 // Headless check. `npm run check` tests the built site; `npm run check -- <url>` tests a deployed one.
-import { mkdirSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync } from 'node:fs'
 import { chromium } from 'playwright'
 
 Object.assign(process.env, { MANAGER_PASSWORD: 'm-check', AUDITOR_PASSWORD: 'a-check', ANTHROPIC_API_KEY: '', GEMINI_API_KEY: '' }) // never calls the paid API
@@ -272,6 +272,38 @@ for (const width of [1280, 360]) {
     await shot('failure')
   }
   console.log(width, 'demo flow', problems.length ? problems : 'ok')
+  failed ||= problems.length > 0
+  await page.close()
+}
+
+// The published site: files only, served under a repository path on github.io.
+if (local) {
+  const page = await browser.newPage({ viewport: { width: 1280, height: 800 } })
+  const problems = []
+  page.on('pageerror', (e) => problems.push(e.message))
+  page.on('request', (r) => r.url().includes('/api/') && problems.push(`static demo called ${r.url()}`))
+  await page.route('https://demo.github.io/**', (route) => {
+    let path = new URL(route.request().url()).pathname.replace(/^\/repo\//, '')
+    if (!path || path.endsWith('/')) path += 'index.html'
+    const file = new URL(`./dist/${path}`, import.meta.url)
+    const type = { html: 'text/html', js: 'text/javascript', mjs: 'text/javascript', css: 'text/css', svg: 'image/svg+xml', csv: 'text/csv' }[path.split('.').pop()]
+    return existsSync(file) ? route.fulfill({ body: readFileSync(file), contentType: type }) : route.fulfill({ status: 404 })
+  })
+  try {
+    await page.goto('https://demo.github.io/repo/app/', { waitUntil: 'networkidle' })
+    await page.getByRole('radio', { name: /^Auditor/ }).check()
+    await page.getByRole('button', { name: 'Sign in' }).click()
+    await page.getByRole('heading', { name: 'Report details' }).waitFor({ timeout: 8000 })
+    await page.getByLabel('Client / designated consumer').fill('Static Check Plant')
+    await page.getByText('Saved', { exact: true }).waitFor({ timeout: 5000 })
+    await page.reload({ waitUntil: 'networkidle' })
+    if ((await page.getByLabel('Client / designated consumer').inputValue()) !== 'Static Check Plant') problems.push('edit did not persist')
+    await page.getByRole('link', { name: 'Audit report' }).click()
+    await page.getByLabel('Signing auditor name').fill('Check Auditor')
+    await page.getByRole('button', { name: 'Sign off report' }).click()
+    await page.getByText(/Issued · signed off by Check Auditor/).waitFor({ timeout: 5000 })
+  } catch (e) { problems.push(e.message.split('\n')[0]) }
+  console.log('static demo', problems.length ? problems : 'ok')
   failed ||= problems.length > 0
   await page.close()
 }

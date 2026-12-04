@@ -2,6 +2,7 @@ import { Children, cloneElement, isValidElement, useState } from 'react'
 import { DUMMY, fmt, num } from './calc.js'
 import { energyCharts } from './AuditDashboard.jsx'
 import { Calcs, Table, Value, bars, currentChart, lines } from './parts.jsx'
+import { STATIC } from './api.js'
 
 const NA = '–' // a cell that is empty by design, unlike missing data
 const r2 = (v, dp = 2) => (v === null || v === undefined ? null : fmt(v, dp))
@@ -297,7 +298,7 @@ export default function Report({ audit, result: r, role, ai, action, update }) {
           <label className="ghost filebtn">Upload report format<input type="file" accept=".docx,.pdf,.txt,.md" className="sr" onChange={(ev) => { const f = ev.target.files[0]; ev.target.value = ''; if (f) run('template', () => readTemplate(f)) }} /></label>
           {audit.template.name && <button className="ghost" onClick={() => update((a) => { a.template = { name: '', text: '' } })}>Remove “{audit.template.name}”</button>}
         </div>
-        <p className="muted">Export opens the print window: choose “Save as PDF”, paper A4, landscape, with background graphics on.{auditor && !ai && ' AI drafting is off: add the API key to .env and restart the server.'}{auditor && ai && ' AI drafting sends this audit’s data and uploaded format to {ai}.'}</p>
+        <p className="muted">Export opens the print window: choose “Save as PDF”, paper A4, landscape, with background graphics on.{auditor && !ai && (STATIC ? ' AI drafting is off in the online demo.' : ' AI drafting is off: add the API key to .env and restart the server.')}{auditor && ai && ' AI drafting sends this audit’s data and uploaded format to {ai}.'}</p>
         {auditor && !audit.approval && <form className="row" onSubmit={(ev) => { ev.preventDefault(); run('approve', () => action('approve', { name: signer })) }}><input className="signer" aria-label="Signing auditor name" placeholder="Signing auditor name" value={signer} onChange={(ev) => setSigner(ev.target.value)} /><button className="ghost" disabled={!signer.trim() || r.missing.length > 0}>Sign off report</button>{r.missing.length > 0 && <small>Resolve missing data first.</small>}</form>}
         <p className="status" role="status">{message}</p>
       </div>

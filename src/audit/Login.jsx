@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import Brand from '../Brand.jsx'
-import { api } from './api.js'
+import { STATIC, api } from './api.js'
 
 const ROLES = [
   ['manager', 'Energy Manager', 'Enter plant, energy and machine data. View results and the report.'],
@@ -42,10 +42,12 @@ export default function Login({ onEnter, offline }) {
               </label>
             ))}
           </fieldset>
-          <label className="pass">Password
-            <span><input type={show ? 'text' : 'password'} autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required />
-              <button type="button" className="ghost" aria-pressed={show} onClick={() => setShow(!show)}>{show ? 'Hide' : 'Show'}</button></span>
-          </label>
+          {STATIC ? <p className="muted">Online demo on synthetic data: no password needed, changes stay in this browser, and AI drafting is off.</p> : (
+            <label className="pass">Password
+              <span><input type={show ? 'text' : 'password'} autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required />
+                <button type="button" className="ghost" aria-pressed={show} onClick={() => setShow(!show)}>{show ? 'Hide' : 'Show'}</button></span>
+            </label>
+          )}
           {(error || offline) && <p className="problem" role="alert">{error || offline}</p>}
           <button className="btn" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</button>
         </div>

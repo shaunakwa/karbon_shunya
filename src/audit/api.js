@@ -1,6 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { staticApi } from './staticApi.js'
+
+// GitHub Pages serves files only, so the published site runs as a browser-only demo.
+export const STATIC = location.hostname.endsWith('.github.io')
 
 export async function api(path, body, method = body === undefined ? 'GET' : 'POST') {
+  if (STATIC) return staticApi(path, body)
   const res = await fetch(new URL(`../api/${path}`, location.href), {
     method, headers: body === undefined ? {} : { 'Content-Type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body),
   })
