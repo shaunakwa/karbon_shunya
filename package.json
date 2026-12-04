@@ -4,6 +4,8 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "api": "node --watch server/index.mjs",
+    "start": "vite build && node server/index.mjs",
     "build": "vite build",
     "preview": "vite preview",
     "test": "node --test",
@@ -11,7 +13,9 @@
     "data": "node scripts/make-sample-data.mjs"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.17.0",
     "chart.js": "^4.6.2",
+    "mammoth": "^1.13.0",
     "pdfjs-dist": "^6.5.438",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",

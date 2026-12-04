@@ -11,13 +11,20 @@ import { loadLca } from '../lca/loadLca.js'
 import { NAV, PERIODS, SHIFTS, USERS } from './config.js'
 import { buildData, emptyFilters, parseState } from './logic.js'
 import { loadModel } from '../data/model.js'
+import { api, useAudit } from '../audit/api.js'
+import { compute } from '../audit/calc.js'
+import ManualInput from '../audit/ManualInput.jsx'
+import AuditDashboard from '../audit/AuditDashboard.jsx'
+import Report from '../audit/Report.jsx'
+import Login from '../audit/Login.jsx'
 
 const KEY = 'karbon-demo'
+const AUDIT_PAGES = ['manual', 'audit', 'report']
 const FILTERED = { analytics: Analytics, esg: Esg, machines: Machines }
 const load = () => {
   try { return parseState(localStorage.getItem(KEY)) } catch { return parseState(null) }
 }
-const pageFromHash = () => location.hash.replace('#/', '') || 'dashboard'
+const pageFromHash = () => location.hash.replace('#/', '') || 'manual'
 // app/ sits one level below the site root, in dev and on GitHub Pages alike.
 const DATA_URL = new URL('../data/', location.href)
 
@@ -29,6 +36,11 @@ export default function App() {
   const [lca, setLca] = useState(null)
   const [failure, setFailure] = useState('')
   const [menu, setMenu] = useState(false)
+  const [session, setSession] = useState(undefined)
+  const [offline, setOffline] = useState('')
+  const role = session?.role
+  const shared = useAudit(role)
+  const result = useMemo(() => (shared.audit ? compute(shared.audit) : null), [shared.audit])
 
   useEffect(() => {
     try {
@@ -36,6 +48,8 @@ export default function App() {
       setFailure('')
     } catch { setFailure('This browser could not save your changes; they will be lost on reload.') }
   }, [saved])
+  const check = () => api('me').then((s) => { setSession(s); setOffline('') }, (e) => { setSession(null); setOffline(e.message) })
+  useEffect(() => { check() }, [])
   useEffect(() => { loadModel(DATA_URL).then(setModel, (e) => setModel({ error: e.message })) }, [])
   useEffect(() => { if (model && !model.error) loadLca(DATA_URL, model).then(setLca, () => setLca({ error: true })) }, [model])
 
@@ -47,17 +61,18 @@ export default function App() {
     return () => removeEventListener('hashchange', onHash)
   }, [])
 
-  const setRole = (role) => setSaved((s) => ({ ...s, role }))
-  if (!saved.role) return <Login onEnter={(role) => { location.hash = '#/dashboard'; setRole(role) }} />
+  if (session === undefined) return <p className="loading" role="status">Starting…</p>
+  if (!role) return <Login offline={offline} onEnter={async () => { location.hash = '#/manual'; await check() }} />
+  const signOut = async () => { await shared.flush(); await api('logout', {}).catch(() => {}); setSession({ role: null }) }
 
   if (model?.error) return <p className="loading" role="alert">Could not load the data: {model.error}</p>
-  if (!data) return <p className="loading" role="status">Loading plant data…</p>
+  if (!data || !result) return <p className="loading" role="status">{shared.status || 'Loading plant data…'}</p>
 
-  const groups = NAV[saved.role]
+  const groups = NAV[role]
   const items = groups.flatMap(([, list]) => list)
   const [current, title] = items.find(([id]) => id === page) ?? items[0]
   const { pending } = data
-  const user = USERS[saved.role]
+  const user = USERS[role]
   const View = FILTERED[current]
   const resolve = (id, how) => setSaved((s) => ({ ...s, resolved: { ...s.resolved, [id]: how } }))
   const addRows = (rows) => setSaved((s) => ({ ...s, added: [...data.imported, ...rows] }))
@@ -93,14 +108,14 @@ export default function App() {
             <span className="avatar" aria-hidden="true">{user.initials}</span>
             <div><b>{user.name}</b><small>{user.title}</small></div>
           </div>
-          <button className="nav-item" onClick={() => setSaved((s) => ({ ...s, resolved: {}, added: [], submitted: [] }))}>Reset demo data</button>
-          <button className="nav-item" onClick={() => setRole(null)}>Sign out</button>
+          <button className="nav-item" onClick={() => setSaved((s) => ({ ...s, resolved: {}, added: [], submitted: [] }))}>Reset ledger demo data</button>
+          <button className="nav-item" onClick={signOut}>Sign out</button>
         </div>
       </aside>
       <div className="main">
         <div className="topbar">
           <button className="menu-toggle" aria-expanded={menu} onClick={() => setMenu(!menu)}>Menu</button>
-          <h1><small>Apex Precision Manufacturing</small>{title}</h1>
+          <h1><small>{AUDIT_PAGES.includes(current) ? shared.audit.meta.client || 'New audit' : 'Apex Precision Manufacturing (ledger sample)'}</small>{title}</h1>
           {(current === 'dashboard' || View) && (
             <div className="filters">
               {Object.entries(options).map(([key, [label, list]]) => (
@@ -112,65 +127,30 @@ export default function App() {
               ))}
             </div>
           )}
-          <div className="role-switch" role="group" aria-label="Demo: switch role">
-            {['admin', 'operator'].map((r) => (
-              <button key={r} aria-pressed={saved.role === r} onClick={() => setRole(r)}>{r === 'admin' ? 'Admin' : 'Operator'}</button>
-            ))}
-          </div>
+          {AUDIT_PAGES.includes(current) && <span className="save" role="status">{shared.status}{shared.status.startsWith('Not saved') && <button className="link" onClick={shared.reload}>Reload</button>}</span>}
         </div>
         <main className="content">
           {failure && <p className="problem" role="alert">{failure}</p>}
-          {current === 'dashboard'
-            ? <Dashboard data={data} model={model} filters={filters} role={saved.role} resolve={resolve} />
+          {current === 'manual'
+            ? <ManualInput audit={shared.audit} result={result} update={shared.update} action={shared.action} role={role} />
+            : current === 'audit'
+            ? <AuditDashboard audit={shared.audit} result={result} />
+            : current === 'report'
+            ? <Report audit={shared.audit} result={result} role={role} ai={session.ai} action={shared.action} update={shared.update} />
+            : current === 'dashboard'
+            ? <Dashboard data={data} model={model} filters={filters} role={role} resolve={resolve} />
             : current === 'input'
-            ? <DataInput key={saved.role} role={saved.role} data={data} model={model} addRows={addRows} submit={submit} base={DATA_URL} />
+            ? <DataInput role={role} data={data} model={model} addRows={addRows} submit={submit} base={DATA_URL} />
             : current === 'approvals'
             ? <Approvals data={data} model={model} resolve={resolve} />
             : current === 'lca'
             ? (lca && !lca.error ? <Lca data={data} lca={lca} /> : <p className="loading" role="status">Loading product data…</p>)
             : View
             ? <View data={data} model={model} filters={filters} />
-            : <div className="card empty"><h2>{title}</h2><p>This page is coming in a later build step.</p><a className="btn" href="#/dashboard">Back to dashboard</a></div>}
+            : null}
         </main>
       </div>
     </div>
   )
 }
 
-function Login({ onEnter }) {
-  const [role, setRole] = useState('admin')
-  const roles = [
-    ['admin', 'Admin', 'Approve and upload data, view all analytics and reports.'],
-    ['operator', 'Production Operator', 'Enter production and machine data for your shift.'],
-  ]
-  return (
-    <div className="login">
-      <div className="login-brand">
-        <Brand href="../" />
-        <div>
-          <p className="kicker">Carbon intelligence for manufacturing MSMEs</p>
-          <h2>Measure every machine. Report to every standard.</h2>
-        </div>
-        <p className="muted">Prototype running on synthetic sample data.</p>
-      </div>
-      <form className="login-form" onSubmit={(e) => { e.preventDefault(); onEnter(role) }}>
-        <div>
-          <a className="back" href="../">← Home</a>
-          <h1>Sign in to your plant</h1>
-          <p className="muted">Select how you'll be working today.</p>
-          <fieldset className="roles">
-            <legend className="sr">Role</legend>
-            {roles.map(([id, name, desc]) => (
-              <label key={id} className="role">
-                <input type="radio" name="role" checked={role === id} onChange={() => setRole(id)} />
-                <b>{name}</b><span>{desc}</span>
-              </label>
-            ))}
-          </fieldset>
-          <p className="muted">Demo account: {USERS[role].email}. No password needed.</p>
-          <button className="btn">Enter plant</button>
-        </div>
-      </form>
-    </div>
-  )
-}

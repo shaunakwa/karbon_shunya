@@ -4,3 +4,12 @@ docs/
 node_modules/
 dist/
 .screenshots/
+
+# secrets
+.env
+.env.*
+!.env.example
+
+# private uploads and client data: this repository is public
+uploads/
+private/

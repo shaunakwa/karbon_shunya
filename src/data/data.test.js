@@ -75,7 +75,7 @@ test('summary maths', () => {
 })
 
 test('submitted entries count only once approved', () => {
-  const saved = (extra) => ({ role: 'admin', resolved: {}, added: [], submitted: [{ id: 'u1', by: 'x', at: '', row: check({}).rows[0] }], ...extra })
+  const saved = (extra) => ({ resolved: {}, added: [], submitted: [{ id: 'u1', by: 'x', at: '', row: check({}).rows[0] }], ...extra })
   const base = model.readings.length
   const waiting = buildData(model, saved())
   assert.equal(waiting.rows.length, base)
@@ -115,7 +115,7 @@ test('period ranges', () => {
 
 test('bad storage is ignored', () => {
   for (const raw of [null, 'nope', 'null', '{"role":"root","resolved":{"1":"<b>"},"added":5}']) {
-    assert.deepEqual(parseState(raw), { role: null, resolved: {}, added: [], submitted: [] })
+    assert.deepEqual(parseState(raw), { resolved: {}, added: [], submitted: [] })
   }
   assert.equal(validate([null, 'x'], model).rows.length, 0)
 })

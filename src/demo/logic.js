@@ -149,10 +149,9 @@ export function buildData(model, saved) {
 
 // localStorage is user-editable: keep only the shape we write. Rows are re-validated after data loads.
 export function parseState(raw) {
-  const clean = { role: null, resolved: {}, added: [], submitted: [] }
+  const clean = { resolved: {}, added: [], submitted: [] }
   try {
     const s = JSON.parse(raw)
-    if (s?.role === 'admin' || s?.role === 'operator') clean.role = s.role
     for (const [id, how] of Object.entries(s?.resolved ?? {})) {
       if (how === 'approved' || how === 'rejected') clean.resolved[id] = how
     }

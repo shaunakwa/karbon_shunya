@@ -1,10 +1,12 @@
 // Headless check. `npm run check` tests the built site; `npm run check -- <url>` tests a deployed one.
 import { mkdirSync } from 'node:fs'
 import { chromium } from 'playwright'
-import { preview } from 'vite'
 
-const server = process.argv[2] ? null : await preview()
-const base = process.argv[2] ?? server.resolvedUrls.local[0]
+Object.assign(process.env, { MANAGER_PASSWORD: 'm-check', AUDITOR_PASSWORD: 'a-check', ANTHROPIC_API_KEY: '', GEMINI_API_KEY: '' }) // never calls the paid API
+const { start } = await import('./server/index.mjs')
+
+const local = process.argv[2] ? null : await start({ port: 0, database: ':memory:' })
+const base = process.argv[2] ?? local.url
 const browser = await chromium.launch()
 let failed = false
 mkdirSync('.screenshots', { recursive: true })
@@ -52,8 +54,19 @@ for (const width of [1280, 360]) {
   const expect = (ok, what) => ok || problems.push(what)
   const total = async () => Number((await page.getByTestId('total').textContent()).replaceAll(',', ''))
   const rows = () => page.getByRole('button', { name: 'Approve' }).count()
-  const fits = async (view) => expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `overflow on ${view}`)
+  const fits = async (view) => {
+    const wide = await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth ? null : [...document.querySelectorAll('body *')].filter((e) => e.getBoundingClientRect().right > innerWidth + 1 && !e.closest('.scroll')).slice(0, 4).map((e) => `${e.tagName}.${e.className} ${Math.round(e.getBoundingClientRect().right)}`).join(', '))
+    expect(wide === null, `overflow on ${view}: ${wide}`)
+  }
   const shot = (name) => page.screenshot({ path: `.screenshots/${width}-${name}.png`, fullPage: true })
+  const drawn = () => page.locator('canvas').evaluateAll((list) => list.filter((c) => c.getContext('2d').getImageData(0, 0, c.width, c.height).data.some((v) => v)).length)
+  const signIn = async (role, password) => {
+    await page.getByRole('radio', { name: new RegExp(`^${role}`) }).check()
+    await page.getByLabel('Password').fill(password)
+    await page.getByRole('button', { name: 'Sign in' }).click()
+    await page.getByRole('heading', { name: 'Report details' }).waitFor({ timeout: 8000 })
+  }
+  const signOut = async () => { await menu(); await page.getByRole('button', { name: 'Sign out' }).click() }
   const menu = async () => { if (width < 820) await page.getByRole('button', { name: 'Menu' }).click() }
   const go = async (name) => { await menu(); await page.getByRole('link', { name }).first().click() }
   const importRows = async (count) => {
@@ -64,7 +77,41 @@ for (const width of [1280, 360]) {
     await page.goto(base, { waitUntil: 'networkidle' })
     const advertised = Number((await page.locator('.big').textContent()).split(' ')[0])
     await page.goto(`${base}app/`, { waitUntil: 'networkidle' })
-    await page.getByRole('button', { name: 'Enter plant' }).click()
+    await signIn('Auditor', 'a-check')
+
+    // Audit module: lands on manual input, then dashboard and report.
+    await page.getByRole('heading', { name: 'Report details' }).waitFor({ timeout: 5000 })
+    // Both widths share one server, so start each from a fresh sample.
+    await page.evaluate(() => fetch('../api/reset', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }))
+    await page.reload({ waitUntil: 'networkidle' })
+    await page.getByRole('heading', { name: 'Report details' }).waitFor({ timeout: 5000 })
+    await fits('manual input')
+    await shot('manual-input')
+    for (const step of ['Process flow', 'Energy & production', 'Machines & motors', 'Performance', 'Maintenance log', 'ENCON & LCA']) {
+      await page.getByRole('button', { name: new RegExp(step) }).first().click()
+      await fits(step)
+    }
+    await go('Dashboard')
+    await page.locator('canvas').nth(6).waitFor()
+    await page.waitForTimeout(300)
+    expect((await drawn()) === 7, `expected 7 audit charts, got ${await drawn()}`)
+    await fits('audit dashboard')
+    await shot('audit-dashboard')
+    await go('Audit report')
+    await page.getByRole('heading', { name: /^Form 2/ }).waitFor()
+    expect((await page.locator('.sec').count()) >= 14, 'report sections missing')
+    expect((await page.locator('.watermark').count()) === 1, 'unsigned report must be a draft')
+    await page.getByLabel('Signing auditor name').fill('Check Auditor')
+    await page.getByRole('button', { name: 'Sign off report' }).click()
+    await page.getByText(/Issued · signed off by Check Auditor/).waitFor({ timeout: 5000 })
+    await fits('report')
+    await shot('report')
+    if (width > 1000) {
+      await page.emulateMedia({ media: 'print' })
+      await page.pdf({ path: '.screenshots/report.pdf', format: 'A4', landscape: true, printBackground: true, preferCSSPageSize: true })
+      await page.emulateMedia({ media: 'screen' })
+    }
+    await go('Ledger overview')
     await page.getByTestId('total').waitFor()
     const start = await total()
     expect(start === advertised, `landing shows ${advertised}, dashboard ${start}`)
@@ -79,7 +126,6 @@ for (const width of [1280, 360]) {
     expect((await rows()) === 4, 'expected 4 approvals')
 
     // Analysis pages: charts actually draw, scopes reconcile with the dashboard, filters carry through.
-    const drawn = () => page.locator('canvas').evaluateAll((list) => list.filter((c) => c.getContext('2d').getImageData(0, 0, c.width, c.height).data.some((v) => v)).length)
     await go('Analytics')
     await page.locator('canvas').nth(4).waitFor()
     await page.waitForTimeout(300)
@@ -130,7 +176,7 @@ for (const width of [1280, 360]) {
     await page.getByRole('button', { name: 'Export audit CSV' }).click()
     const download = await dlPromise
     expect(/-audit\.csv$/.test(download.suggestedFilename()), `bad audit filename ${download.suggestedFilename()}`)
-    await go('Dashboard')
+    await go('Ledger overview')
 
     await page.getByRole('button', { name: 'Approve' }).first().click()
     const approved = await total()
@@ -139,7 +185,7 @@ for (const width of [1280, 360]) {
     await page.getByTestId('total').waitFor()
     expect((await rows()) === 3 && (await total()) === approved, 'approval did not persist')
 
-    await go('Data input')
+    await go('Meter data')
     const picker = page.getByLabel('Choose a file')
     for (const type of ['csv', 'xlsx', 'pdf']) {
       await picker.setInputFiles(`public/data/upload-examples/example.${type}`)
@@ -163,22 +209,22 @@ for (const width of [1280, 360]) {
     await fits('sensor feed')
     await shot('sensor')
 
-    await go('Dashboard')
+    await go('Ledger overview')
     await page.reload({ waitUntil: 'networkidle' })
     await page.getByTestId('total').waitFor()
     expect((await total()) > approved, 'imports did not raise the total after reload')
     await menu()
-    await page.getByRole('button', { name: 'Reset demo data' }).click()
+    await page.getByRole('button', { name: 'Reset ledger demo data' }).click()
     if (width < 820) await menu()
     expect((await total()) === start && (await rows()) === 4, 'reset failed')
 
-    await page.getByRole('button', { name: 'Operator', exact: true }).click()
-    expect((await rows()) === 0, 'operator can approve')
-    await go('My machines')
-    await page.locator('.machine').first().waitFor({ timeout: 3000 })
-    await go('Enter data')
+    await signOut()
+    await signIn('Energy Manager', 'm-check')
+    await go('Ledger overview')
+    expect((await rows()) === 0, 'energy manager can approve')
+    await go('Meter data')
+    await page.getByRole('button', { name: 'Manual entry' }).click()
     await page.getByRole('heading', { name: 'Manual entry' }).waitFor({ timeout: 3000 })
-    expect((await page.getByLabel('Choose a file').count()) === 0, 'operator can upload')
     const send = page.getByRole('button', { name: 'Submit for approval' })
     await send.click()
     await page.getByRole('alert').getByText('quantity is empty').waitFor({ timeout: 3000 })
@@ -192,9 +238,10 @@ for (const width of [1280, 360]) {
     await send.click()
     await page.getByText('Submitted for approval.').waitFor({ timeout: 3000 })
     expect((await page.locator('.state.pending').count()) >= 1, 'submission not listed')
-    await go('Shift overview')
+    await go('Ledger overview')
     expect((await total()) === start, 'unapproved entry changed the total')
-    await page.getByRole('button', { name: 'Admin', exact: true }).click()
+    await signOut()
+    await signIn('Auditor', 'a-check')
     await go('Approvals')
     await page.reload({ waitUntil: 'networkidle' })
     const waiting = async () => Number(await page.getByTestId('pending').textContent())
@@ -206,9 +253,9 @@ for (const width of [1280, 360]) {
     await page.getByRole('button', { name: /^Reject / }).first().click()
     expect((await waiting()) === 3, 'queue did not shrink')
     expect((await page.locator('.state.approved').count()) === 1 && (await page.locator('.state.rejected').count()) === 1, 'history wrong')
-    await go('Dashboard')
+    await go('Ledger overview')
     expect((await total()) > start, 'approved entry did not raise the total')
-    await go('Data input')
+    await go('Meter data')
     await page.getByRole('button', { name: 'Manual entry' }).click()
     await page.getByRole('combobox', { name: /^Machine/ }).selectOption('PLANT')
     await page.getByLabel(/^Activity/).selectOption('steel')
@@ -218,9 +265,8 @@ for (const width of [1280, 360]) {
     await page.getByLabel(/reference/).fill('BILL-1')
     await send.click()
     await page.getByText('Submitted for approval.').waitFor({ timeout: 3000 })
-    await menu()
-    await page.getByRole('button', { name: 'Sign out' }).click()
-    await page.getByRole('button', { name: 'Enter plant' }).waitFor({ timeout: 3000 })
+    await signOut()
+    await page.getByRole('button', { name: 'Sign in' }).waitFor({ timeout: 3000 })
   } catch (e) {
     problems.push(e.message.split('\n').slice(0, 4).join(' | '))
     await shot('failure')
@@ -231,5 +277,5 @@ for (const width of [1280, 360]) {
 }
 
 await browser.close()
-await server?.close()
+local?.server.close()
 process.exit(failed ? 1 : 0)

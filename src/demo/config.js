@@ -3,15 +3,14 @@ export const PERIODS = ['This month', 'Latest day', 'Last 7 days', 'Last 3 month
 export const SCOPE_COLORS = ['#b4472e', '#c0851a', '#2f7f9e']
 
 export const USERS = {
-  admin: { name: 'Priya Sharma', title: 'Plant Admin', short: 'P. Sharma', initials: 'PS', email: 'priya@apexprecision.in' },
-  operator: { name: 'Ramesh Nandkumar', title: 'Production Operator · Shift B', short: 'R. Nandkumar', initials: 'RN', email: 'ramesh@apexprecision.in' },
+  manager: { name: 'Ramesh Nandkumar', title: 'Energy Manager', short: 'R. Nandkumar', initials: 'EM' },
+  auditor: { name: 'Priya Sharma', title: 'Auditor', short: 'P. Sharma', initials: 'AU' },
 }
 
+const audit = ['Energy audit', [['manual', 'Manual input'], ['audit', 'Dashboard'], ['report', 'Audit report']]]
+const ledger = [['dashboard', 'Ledger overview'], ['input', 'Meter data'], ['machines', 'Machine footprint'], ['analytics', 'Analytics'], ['esg', 'ESG · Scopes'], ['lca', 'Product LCA']]
+
 export const NAV = {
-  admin: [
-    ['Operate', [['dashboard', 'Dashboard'], ['input', 'Data input'], ['approvals', 'Approvals']]],
-    ['Analyse', [['analytics', 'Analytics'], ['esg', 'ESG · Scopes'], ['machines', 'Machine footprint'], ['lca', 'Product LCA'], ['ai', 'AI feedback']]],
-    ['Report', [['reports', 'Compliance reports']]],
-  ],
-  operator: [['My shift', [['dashboard', 'Shift overview'], ['input', 'Enter data'], ['machines', 'My machines']]]],
+  manager: [audit, ['Carbon ledger', ledger]],
+  auditor: [audit, ['Carbon ledger', [...ledger, ['approvals', 'Approvals']]]],
 }

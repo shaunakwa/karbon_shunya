@@ -51,7 +51,7 @@ export default function Dashboard({ data, model, filters, role, resolve }) {
         </section>
       </div>
 
-      {role === 'admin' ? (
+      {role === 'auditor' ? (
         <section>
           <h2 className="section">Pending your approval <span className="tag">{pending.length}</span><a className="link" href="#/approvals">Open queue</a></h2>
           <ul className="approvals" aria-live="polite">

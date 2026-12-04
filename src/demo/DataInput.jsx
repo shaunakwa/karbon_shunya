@@ -5,8 +5,7 @@ import { readUpload } from '../data/upload.js'
 import { COLUMNS, fromMatrix, validate } from '../data/schema.js'
 
 export default function DataInput({ role, data, model, addRows, submit, base }) {
-  const admin = role === 'admin'
-  const [tab, setTab] = useState(admin ? 'file' : 'manual')
+  const [tab, setTab] = useState('file')
   const [result, setResult] = useState(null)
   const [json, setJson] = useState('')
   const [status, setStatus] = useState('')
@@ -43,8 +42,6 @@ export default function DataInput({ role, data, model, addRows, submit, base }) 
     setJson('')
   }
   const count = (source) => data.imported.filter((r) => r.source === source).length
-
-  if (!admin) return <ManualEntry role={role} data={data} model={model} submit={submit} />
 
   return (
     <>

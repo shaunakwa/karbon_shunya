@@ -1,0 +1,42 @@
+import { num } from './calc.js'
+import { Table, Value, bars, currentChart, lines, share } from './parts.jsx'
+
+export const energyCharts = (audit, r) => {
+  const known = r.sources.filter((s) => s.category !== 'captive')
+  const months = r.months.rows
+  return {
+    share: share(known.map((s) => s.name), known.map((s) => s.toe.value), 'Energy share by source in TOE'),
+    toe: bars(known.map((s) => s.name), [['TOE per year', known.map((s) => s.toe.value)]], 'TOE', 'Energy by source'),
+    monthly: lines(months.map((m) => m.month), [
+      ...audit.meta.lines.map((name, i) => [`${name} (MT)`, months.map((m) => num(m[`l${i + 1}`])), 'MT']),
+      ['Electricity (MWh)', months.map((m) => (num(m.kwh) === null ? null : num(m.kwh) / 1000)), 'MWh'],
+      ['Gas (MMBTU)', months.map((m) => num(m.gas)), 'MMBTU'],
+    ], 'Monthly production against electricity and gas'),
+    scope2: bars(months.map((m) => m.month), [['Scope 2 (tCO2)', months.map((m) => m.co2.value)]], 'tCO2', 'Monthly Scope 2 emissions'),
+    machineShare: share(r.machines.map((m) => m.name), r.machines.map((m) => m.energy.value), 'Machine share of energy'),
+    machineBars: bars(r.machines.map((m) => m.name), [['Million kcal (highest in red)', r.machines.map((m) => m.energy.value)]], 'Million kcal',
+      `Machine energy; highest is ${r.machines.find((m) => m.highest)?.name ?? 'unknown'}`, r.machines.map((m) => (m.highest ? '#d62828' : '#157a52'))),
+  }
+}
+
+export default function AuditDashboard({ audit, result: r }) {
+  const c = energyCharts(audit, r)
+  const stat = (label, x, dp = 1) => <div className="card stat" key={label}><p className="muted">{label}</p><p className="value"><Value v={x.value} dp={dp} /> <small>{x.unit}</small></p></div>
+  const card = (title, chart) => <section className="card"><h2>{title}</h2>{chart}</section>
+  return (
+    <>
+      {r.missing.length > 0 && <p className="note"><b>{r.missing.length} calculations are waiting for data.</b> <a className="link" href="#/manual">Complete the inputs</a></p>}
+      <div className="stats">
+        {stat('Total energy', r.mkcal, 0)}{stat('Energy', r.toe, 0)}{stat('Scope 1', r.scope1, 0)}{stat('Scope 2', r.scope2, 0)}
+        {stat('Carbon intensity', r.sec.intensity, 3)}{stat('Electrical SEC', r.sec.electrical, 1)}{stat('Accepted savings', r.encon.savings, 2)}{stat('Oven efficiency', r.oven.efficiency, 1)}
+      </div>
+      <div className="two">
+        {card('Energy share by source (TOE)', c.share)}{card('Energy by source', c.toe)}
+        {card('Production against energy', c.monthly)}{card('Monthly Scope 2', c.scope2)}
+        {card('Machine share', c.machineShare)}{card('Highest consuming machine', c.machineBars)}
+        <section className="card"><h2>Motor loading</h2><Table head={['Motor', 'Loading %', 'Remark']} rows={r.motors.map((m) => [m.name, m.loading.value === null ? null : Number(m.loading.value.toFixed(1)), m.remark])} /></section>
+        <section className="card"><h2>Current against time · {audit.pm.machine || 'no machine'}</h2><p className={r.pm.breaches.length ? 'problem' : 'muted'}>{r.pm.breaches.length} readings outside limits</p>{currentChart(audit, r.pm)}</section>
+      </div>
+    </>
+  )
+}
