@@ -209,6 +209,26 @@ for (const width of [1280, 360]) {
     expect((await page.locator('table.entry').nth(1).locator('tbody tr').first().locator('.problem').count()) === 1, 'returned above input did not warn')
     await fits('lca-circular')
     await shot('lca-circular')
+
+    // JSW Khopoli sample: load it, DUMMY values are listed, audit numbers, LCA plant and circularity rows.
+    await go('Manual input')
+    page.once('dialog', (d) => d.accept())
+    await page.getByRole('button', { name: 'Load JSW Khopoli sample' }).click()
+    await page.getByText('Values in this sample that are not from the JSW report').waitFor({ timeout: 5000 })
+    expect((await page.getByText('DUMMY').count()) > 5, 'DUMMY values not marked on screen')
+    await go('Dashboard')
+    await page.getByText('JSW Khopoli sample: values come from the audit report').waitFor({ timeout: 5000 })
+    { const t = await page.locator('main').textContent(); expect(/18,05[56]/.test(t), `JSW total TOE not shown: ${t.slice(0, 400)}`) }
+    await go('Product LCA')
+    await page.locator('.batches tbody tr').first().waitFor({ timeout: 5000 })
+    expect((await page.locator('.batches tbody tr').count()) === 48, 'JSW should show 48 monthly batches')
+    expect((await page.getByLabel('Plant').inputValue()) === 'jsw', 'JSW plant not selected')
+    expect((await page.locator('.batches th', { hasText: 'Without returns' }).count()) === 1, 'JSW with and without returns column missing')
+    await page.getByRole('tab', { name: 'Circularity' }).click()
+    expect(/Resell/.test(await page.locator('table.entry').first().textContent()), 'JSW second life did not show Resell')
+    await fits('lca-jsw')
+    await shot('lca-jsw')
+    await page.evaluate(() => fetch('../api/reset', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }))
     await go('Ledger overview')
 
     await page.getByRole('button', { name: 'Approve' }).first().click()

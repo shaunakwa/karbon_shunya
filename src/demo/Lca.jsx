@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { auditCsv, buildChain, computeBatch, fingerprint, fixes } from '../lca/engine.js'
 import { GRID_EF, VERIFY, fmt, num } from '../audit/calc.js'
 import { Calcs } from '../audit/parts.jsx'
+import { JSW_LCA_NOTE, jswData } from '../lca/jsw.js'
 import { Rows, col, n } from '../audit/ManualInput.jsx'
 import { RETURN_USES, SECOND_LIFE_CONDITIONS, SECOND_LIFE_STATUS, engineReturns, returnedAll, secondLifeAll } from '../lca/circularity.js'
 import { Plot } from './charts.jsx'
@@ -29,8 +30,13 @@ const chainCsv = (chain) => ['', `LIVE CHAIN (${BOUNDARY[chain.boundary]})`, 'st
 const TABS = [['product', 'Product footprint'], ['flow', 'Material flow'], ['circular', 'Circularity']]
 const outOfScope = (b) => `Out of scope (CN ${b.wo.product.cn_code} is not CBAM covered)`
 
-export default function Lca({ data, lca, role, audit, update }) {
+export default function Lca({ data, lca: ledger, role, audit, update }) {
   const [tab, setTab] = useState('product')
+  const [plant, setPlant] = useState(audit.meta.jsw ? 'jsw' : 'ledger')
+  const jsw = useMemo(() => (plant === 'jsw' ? jswData() : null), [plant])
+  const lca = jsw?.lca ?? ledger // the plant being shown: ledger sample or JSW Khopoli
+  const rows = jsw?.rows ?? data.rows
+  const allocation = jsw ? 'mass' : undefined // JSW overhead is shared by output mass
   const [product, setProduct] = useState('')
   const [selId, setSelId] = useState(null)
   const [boundary, setBoundary] = useState('cradle')
@@ -42,11 +48,11 @@ export default function Lca({ data, lca, role, audit, update }) {
   const batches = useMemo(() => {
     const orders = lca.orders.filter((w) => !product || w.product_id === product)
     return orders.map((wo) => {
-      const result = computeBatch(wo, lca, data.rows, { returns })
-      const without = result.parts.some((p) => p.returned) ? computeBatch(wo, lca, data.rows, { returns, apply: false }) : null
+      const result = computeBatch(wo, lca, rows, { returns, allocation })
+      const without = result.parts.some((p) => p.returned) ? computeBatch(wo, lca, rows, { returns, apply: false, allocation }) : null
       return { result, without, base: buildChain(result, lca, {}) }
     }).sort((a, b) => b.result.wo.month.localeCompare(a.result.wo.month) || a.result.wo.product.name.localeCompare(b.result.wo.product.name))
-  }, [lca, data, product, returns])
+  }, [lca, rows, allocation, product, returns])
 
   const entry = batches.find((b) => b.result.wo.wo_id === selId) ?? batches[0]
   const result = entry?.result
@@ -61,8 +67,14 @@ export default function Lca({ data, lca, role, audit, update }) {
       <section className="card flow-head">
         <div>
           <h2>Product LCA, Material Flow and Circularity</h2>
-          <p className="muted">JSW Steel Coated Products Ltd. · {result.wo.wo_id} · {month(result.wo.month)} · one unit = {n0(result.wo.product.unit_mass_kg)} kg (products.csv)</p>
+          <p className="muted">{jsw ? 'JSW Steel Coated Products, Khopoli (sample, FY 2024-25)' : 'JSW Steel Coated Products Ltd. (ledger sample)'} · {result.wo.wo_id} · {month(result.wo.month)} · one unit = {n0(result.wo.product.unit_mass_kg)} kg (products.csv)</p>
         </div>
+        <label className="inline">Plant
+          <select value={plant} onChange={(e) => { setPlant(e.target.value); setProduct(''); setSelId(null) }}>
+            <option value="ledger">Ledger sample plant</option>
+            <option value="jsw">JSW Khopoli (sample)</option>
+          </select>
+        </label>
         <label className="inline">Product
           <select value={product} onChange={(e) => { setProduct(e.target.value); setSelId(null) }}>
             <option value="">All products</option>
@@ -72,6 +84,7 @@ export default function Lca({ data, lca, role, audit, update }) {
         <span className="state approved">{role === 'auditor' ? 'Auditor' : 'Energy Manager'}</span>
         <a className="ghost" href="#/input">+ Add / Upload LCI</a>
       </section>
+      {jsw && <p className="sample-mark">{JSW_LCA_NOTE}</p>}
       <div className="toggle tabs" role="tablist" aria-label="LCA page">
         {TABS.map(([id, label]) => <button key={id} type="button" role="tab" id={`tab-${id}`} aria-selected={tab === id} aria-pressed={tab === id} onClick={() => setTab(id)}>{label}</button>)}
       </div>

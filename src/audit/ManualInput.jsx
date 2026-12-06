@@ -3,6 +3,7 @@ import { parseCsv } from '../data/parse.js'
 import { VERIFY, fmt, num } from './calc.js'
 import { BLANK, FACTOR_STATUS, LIFE_STAGES, NINE_R, SCOPE3_CATEGORIES } from './sample.js'
 import { Calcs, Table } from './parts.jsx'
+import { DUMMY_VALUES, JSW_NOTICE } from './sample_jsw.js'
 
 export const col = (key, label, type = 'text', options) => ({ key, label, type, options })
 export const n = (key, label) => col(key, label, 'number')
@@ -142,7 +143,7 @@ export default function ManualInput({ audit, result, update, action, role }) {
   )
   const rows = (title, key, columns, props) => <Rows title={title} columns={columns} rows={audit[key]} change={(fn) => update((a) => fn(a[key]))} {...props} />
   const reset = async (kind) => {
-    if (!confirm(`Replace the whole audit with ${kind === 'blank' ? 'an empty audit' : 'the illustrative sample'}? Current entries are lost.`)) return
+    if (!confirm(`Replace the whole audit with ${kind === 'blank' ? 'an empty audit' : kind === 'jsw' ? 'the JSW Khopoli sample' : 'the illustrative sample'}? Current entries are lost.`)) return
     try { await action('reset', { kind }); setError('') } catch (e) { setError(e.message) }
   }
   const lineNames = audit.meta.lines
@@ -181,7 +182,8 @@ export default function ManualInput({ audit, result, update, action, role }) {
         </section>
         {rows('Audit activity schedule', 'schedule', [col('date', 'Date'), col('time', 'Time'), col('activity', 'Activity')])}
         {rows('Measuring instruments used', 'instruments', [col('name', 'Instrument'), col('parameter', 'Parameter'), col('make', 'Make / model'), col('range', 'Range'), col('accuracy', 'Accuracy'), col('calibration', 'Calibration validity')])}
-        {auditor && <section className="card row"><button className="ghost" onClick={() => reset('sample')}>Load illustrative sample</button><button className="ghost" onClick={() => reset('blank')}>Start a blank audit</button></section>}
+        {auditor && <section className="card row"><button className="ghost" onClick={() => reset('sample')}>Load illustrative sample</button><button className="ghost" onClick={() => reset('blank')}>Start a blank audit</button><button className="ghost" onClick={() => reset('jsw')}>Load JSW Khopoli sample</button></section>}
+        {audit.meta.jsw && <section className="card stack"><p className="sample-mark">{JSW_NOTICE}</p><Table caption="Values in this sample that are not from the JSW report" head={['Section', 'Value', 'Marked', 'Remark']} rows={DUMMY_VALUES} /></section>}
       </>}
 
       {step === 'process' && rows('Processes in order, then auxiliary plants', 'processes', PROCESS, { hint: 'Row order is the process flow used for the diagram and material balance.' })}
