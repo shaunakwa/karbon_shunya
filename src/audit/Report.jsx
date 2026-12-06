@@ -4,6 +4,7 @@ import { energyCharts } from './AuditDashboard.jsx'
 import { Calcs, Flag, Table, bars, currentChart, lines } from './parts.jsx'
 import { DiagnosticFlow, EnergyLossFlow, LcaBoundary, MassFlow, ProductFlow, Roadmap, balance } from './diagrams.jsx'
 import { SAMPLE_NOTICE } from './sample.js'
+import { DUMMY_VALUES, XYZ_NOTICE } from './sample_xyz.js'
 import { returnedAll, secondLifeAll } from '../lca/circularity.js'
 import { STATIC } from './api.js'
 
@@ -146,6 +147,7 @@ export default function Report({ audit, result: r, role, ai, action, update, flu
 
   const body = (
     <article className="report">
+      {m.xyz && <p className="print-mark">{XYZ_NOTICE}</p>}
       {m.sample && <p className="print-mark">{SAMPLE_NOTICE}</p>}
       {m.sample && <p className="sample-mark">{SAMPLE_NOTICE}</p>}
       {!issued && <p className="watermark">DRAFT. {r.missing.length ? `${r.missing.length} calculations are missing data. ` : ''}{audit.approval ? '' : 'Not yet signed off by the auditor.'}</p>}
@@ -329,6 +331,7 @@ export default function Report({ audit, result: r, role, ai, action, update, flu
 
       <Section n="11" title="Data Quality, Assumptions, Reconciliation and Enclosures">
         <p>{audit.quality}</p>
+        {m.xyz && <Table caption="Values marked DUMMY or ASSUMPTION: not from the source audit report" head={['Section', 'Value', 'Marked', 'Remark']} rows={DUMMY_VALUES} />}
         <h3>11.1 Verified and default assumptions</h3>
         <Table head={['Source / activity', 'Calorific value', 'Emission factor', 'Reference', 'Tariff', 'Status']} rows={factorRows} />
         <Table caption="Constants used" head={['Quantity', 'Value', 'Note']} rows={constants} />

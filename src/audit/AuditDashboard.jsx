@@ -1,6 +1,7 @@
 import { num } from './calc.js'
 import { Flag, Table, Value, bars, currentChart, lines, share } from './parts.jsx'
 import { SAMPLE_NOTICE } from './sample.js'
+import { XYZ_NOTICE } from './sample_xyz.js'
 
 export const energyCharts = (audit, r) => {
   const known = r.sources.filter((s) => s.category !== 'captive')
@@ -32,6 +33,7 @@ export default function AuditDashboard({ audit, result: r }) {
   return (
     <>
       {audit.meta.sample && <p className="sample-mark">{SAMPLE_NOTICE}</p>}
+      {audit.meta.xyz && <p className="sample-mark">{XYZ_NOTICE}</p>}
       {r.missing.length > 0 && <p className="note"><b>{r.missing.length} calculations are waiting for data.</b> <a className="link" href="#/manual">Complete the inputs</a></p>}
       <div className="stats">
         {stat('Total energy', r.mkcal, 0)}{stat('Energy', r.toe, 0)}{stat('Scope 1', r.scope1, 0)}{stat('Scope 2', r.scope2, 0)}

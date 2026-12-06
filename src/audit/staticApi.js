@@ -1,6 +1,7 @@
 // Stands in for the server on GitHub Pages: no passwords, no AI, data stays in this browser.
 import { applyEdit } from './rules.js'
 import { BLANK, SAMPLE, upgrade } from './sample.js'
+import { SAMPLE_XYZ } from './sample_xyz.js'
 
 const KEY = 'karbon-audit-demo'
 const NAMES = { manager: 'Ramesh Nandkumar', auditor: 'Priya Sharma' }
@@ -33,7 +34,7 @@ export async function staticApi(path, body) {
     if (body.version !== state.version) throw fail(409, 'The data changed. Reload the page.')
     return store(applyEdit(state.role, state.audit, body.audit))
   }
-  if (path === 'reset') { auditorOnly(); return store(body.kind === 'blank' ? BLANK : SAMPLE) }
+  if (path === 'reset') { auditorOnly(); return store(body.kind === 'blank' ? BLANK : body.kind === 'xyz' ? SAMPLE_XYZ : SAMPLE) }
   if (path === 'approve') { auditorOnly(); return store({ ...state.audit, approval: { by: body.name.trim().slice(0, 100), at: new Date().toISOString() } }) }
   throw fail(400, 'AI drafting is not available in the online demo. Run the app locally to use it.')
 }

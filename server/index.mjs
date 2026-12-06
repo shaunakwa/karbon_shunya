@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url'
 import { DatabaseSync } from 'node:sqlite'
 import Anthropic from '@anthropic-ai/sdk'
 import { SAMPLE, BLANK, upgrade } from '../src/audit/sample.js'
+import { SAMPLE_XYZ } from '../src/audit/sample_xyz.js'
 import { draft, provider } from './ai.mjs'
 import { reportPdf } from './pdf.mjs'
 import { applyEdit } from '../src/audit/rules.js'
@@ -151,7 +152,7 @@ export function start({ port = Number(process.env.PORT) || 8787, database = join
     if (path === '/api/reset' && req.method === 'POST') {
       if (role !== 'auditor') throw fail(403, 'Only the auditor can reset the audit')
       const { kind } = await body(req)
-      return send(write(kind === 'blank' ? BLANK : SAMPLE))
+      return send(write(kind === 'blank' ? BLANK : kind === 'xyz' ? SAMPLE_XYZ : SAMPLE))
     }
     if (path === '/api/approve' && req.method === 'POST') {
       if (role !== 'auditor') throw fail(403, 'Only the auditor can issue the report')

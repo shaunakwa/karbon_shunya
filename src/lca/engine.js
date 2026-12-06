@@ -86,9 +86,13 @@ export function computeBatch(wo, lm, rows, options = {}) {
     const total = siblings.reduce((a, w) => a + weight(w, key), 0)
     return total ? weight(wo, key) / total : 1 / siblings.length
   }
-  const share = shareUnder('machine_hours')
+  // Overhead is shared by machine-hours unless the caller picks another key (XYZ uses output mass).
+  const allocation = options.allocation ?? 'machine_hours'
+  // Economic value is only cross-checked when every product has a price.
+  const keys = KEYS.filter((k) => k !== 'economic' || Number.isFinite(wo.product.unit_price_inr))
+  const share = shareUnder(allocation)
   const overheadScopes = { 1: poolScope[1] * share, 2: poolScope[2] * share }
-  parts.push({ stage: 'Facility overhead', label: 'Compressed air, steam, cooling water and plant fuels (allocated by machine-hours)', scope: 2,
+  parts.push({ stage: 'Facility overhead', label: `Compressed air, steam, cooling water and plant fuels (allocated by ${allocation.replace('_', '-')})`, scope: 2,
     quality: 'allocated', kgco2e: poolTotal * share, scope1: overheadScopes[1], scope2: overheadScopes[2],
     basis: `${poolTotal.toFixed(0)} kgCO₂e pool × ${(share * 100).toFixed(1)}% share`, allocated: true })
 
@@ -98,7 +102,7 @@ export function computeBatch(wo, lm, rows, options = {}) {
   const perUnit = total / wo.good_units
 
   // Allocation sensitivity: overhead share per unit under each key; spread drives confidence.
-  const perUnitUnder = Object.fromEntries(KEYS.map((k) => [k, (total - poolTotal * share + poolTotal * shareUnder(k)) / wo.good_units]))
+  const perUnitUnder = Object.fromEntries(keys.map((k) => [k, (total - poolTotal * share + poolTotal * shareUnder(k)) / wo.good_units]))
   const spread = Math.max(...Object.values(perUnitUnder)) - Math.min(...Object.values(perUnitUnder))
   const spreadPct = perUnit ? (spread / perUnit) * 100 : 0
 
@@ -109,7 +113,7 @@ export function computeBatch(wo, lm, rows, options = {}) {
   const dqrScore = total ? parts.reduce((a, p) => a + SCORE[p.quality] * p.kgco2e, 0) / total : 4
   const lineage = {
     wo_id: wo.wo_id, product: wo.product.name, cn_code: wo.product.cn_code, month: wo.month, good_units: wo.good_units,
-    scrap_units: wo.scrap_units, allocation: 'machine_hours', boundary: 'cradle-to-gate',
+    scrap_units: wo.scrap_units, allocation, boundary: 'cradle-to-gate',
     factors: [...new Set(parts.filter((p) => p.factor_version).map((p) => `${p.factor_id}@${p.factor_version}`))].sort(),
     reading_refs: tagged.map((r) => r.ref).filter(Boolean).sort(),
   }
@@ -121,10 +125,10 @@ export function computeBatch(wo, lm, rows, options = {}) {
     p.quantity += r.quantity
     p.kgco2e += emit(lm.factor[r.activity_type], r.quantity)
   }
-  const shares = Object.fromEntries(KEYS.map((k) => [k, shareUnder(k)]))
+  const shares = Object.fromEntries(keys.map((k) => [k, shareUnder(k)]))
 
   return {
-    wo, parts, total, perUnit, scope1, scope2, perUnitUnder, spreadPct, pool, shares, poolTotal, poolScope,
+    wo, parts, total, perUnit, scope1, scope2, perUnitUnder, allocation, spreadPct, pool, shares, poolTotal, poolScope,
     cbamPerUnit, covered: wo.product.covered, dqrScore, rating: RATING(dqrScore), lineage,
   }
 }
@@ -182,8 +186,8 @@ export function buildChain(result, lm, { edits = {}, autoChain = true, boundary 
   const first = stages[1] ?? stages[0]
   // Coil and freight follow the tonnage entering the first line.
   const scale = first.base.input ? first.input / first.base.input : 1
-  const overhead = result.poolTotal * result.shares.machine_hours
-  const overheadList = Object.entries(result.pool).map(([name, p]) => ({ name, kgco2e: p.kgco2e * result.shares.machine_hours }))
+  const overhead = result.poolTotal * result.shares[result.allocation]
+  const overheadList = Object.entries(result.pool).map(([name, p]) => ({ name, kgco2e: p.kgco2e * result.shares[result.allocation] }))
   for (const s of stages) {
     const materials = total(parts.filter((p) => p.stage === 'Materials' && p.factor_id !== 'water' && p.at === s.id), (p) => p.kgco2e) * (s.id === 'intake' ? scale : 1)
       + s.water * (lm.factor.water?.kgco2e_per_unit ?? 0)
@@ -200,7 +204,7 @@ export function buildChain(result, lm, { edits = {}, autoChain = true, boundary 
   const kg = stageTotal + overhead
   const units = (finished * 1000) / wo.product.unit_mass_kg
   const per = (value) => (units ? value / units : null)
-  const scope1 = total(stages, (s) => s.gas * lm.factor.rlng.kgco2e_per_unit) + result.poolScope[1] * result.shares.machine_hours
+  const scope1 = total(stages, (s) => s.gas * lm.factor.rlng.kgco2e_per_unit) + result.poolScope[1] * result.shares[result.allocation]
   const precursor = total(parts.filter((p) => p.factor_id === 'steel'), (p) => p.kgco2e) * scale
   const unaccounted = total(stages, (s) => Math.abs(s.unaccounted) + Math.abs(s.breaks))
   return {
@@ -218,7 +222,7 @@ export const RATES = { electricity: 8.2, rlng: 1150, coilLoss: 25000 } // Rs per
 export function fixes(result, chain, lm, annualUnits) {
   const factor = (id) => lm.factor[id].kgco2e_per_unit
   const lines = chain.stages.filter((s) => s.id !== 'intake' && s.id !== 'dispatch')
-  const poolShare = (key) => (result.pool[key]?.quantity ?? 0) * result.shares.machine_hours
+  const poolShare = (key) => (result.pool[key]?.quantity ?? 0) * result.shares[result.allocation]
   const list = []
   const add = (id, title, finding, percent, quantity, unit, kg, rate, investment) => {
     if (!(quantity > 0) || !chain.finished) return
