@@ -36,25 +36,25 @@ createRoot(document.getElementById('root')).render(
         </section>
         <section className="wrap block preview" id="preview">
           <h2>A look at the dashboard</h2>
-          <p className="note">March 2026, synthetic sample data for an illustrative plant.</p>
+          <p className="note">March 2026, illustrative sample data for a steel coil plant. Not actual company data.</p>
           <div className="panel dark">
             <div>
               <p className="note">Net carbon footprint</p>
-              <p className="big">173.5 <small>tCO₂e</small></p>
+              <p className="big">38,662.0 <small>tCO₂e</small></p>
               <dl className="scopes">
-                <div><dt><i style={{ background: 'var(--rust)' }}></i>Scope 1</dt><dd>31.5</dd></div>
-                <div><dt><i style={{ background: 'var(--amber)' }}></i>Scope 2</dt><dd>81.7</dd></div>
-                <div><dt><i style={{ background: 'var(--teal)' }}></i>Scope 3</dt><dd>60.4</dd></div>
+                <div><dt><i style={{ background: 'var(--rust)' }}></i>Scope 1</dt><dd>461.5</dd></div>
+                <div><dt><i style={{ background: 'var(--amber)' }}></i>Scope 2</dt><dd>575.5</dd></div>
+                <div><dt><i style={{ background: 'var(--teal)' }}></i>Scope 3</dt><dd>37,625.0</dd></div>
               </dl>
             </div>
             <table>
               <caption>Top emitters</caption>
               <tbody>
-                <tr><th scope="row">Induction Furnace</th><td><i style={{ width: '100%', background: 'var(--rust)' }}></i></td><td>28.1 t</td></tr>
-                <tr><th scope="row">Steam Boiler</th><td><i style={{ width: '66%', background: 'var(--rust)' }}></i></td><td>18.5 t</td></tr>
-                <tr><th scope="row">Injection Moulder</th><td><i style={{ width: '56%', background: 'var(--amber)' }}></i></td><td>15.6 t</td></tr>
-                <tr><th scope="row">CNC Lathe #1</th><td><i style={{ width: '44%', background: 'var(--amber)' }}></i></td><td>12.3 t</td></tr>
-                <tr><th scope="row">Air Compressor</th><td><i style={{ width: '39%', background: 'var(--amber)' }}></i></td><td>10.9 t</td></tr>
+                <tr><th scope="row">CGL Annealing Furnace</th><td><i style={{ width: '100%', background: 'var(--rust)' }}></i></td><td>234.1 t</td></tr>
+                <tr><th scope="row">Pickling Line</th><td><i style={{ width: '89%', background: 'var(--rust)' }}></i></td><td>207.5 t</td></tr>
+                <tr><th scope="row">CCL Curing Oven</th><td><i style={{ width: '87%', background: 'var(--amber)' }}></i></td><td>203.3 t</td></tr>
+                <tr><th scope="row">Air Compressor Station</th><td><i style={{ width: '67%', background: 'var(--amber)' }}></i></td><td>155.8 t</td></tr>
+                <tr><th scope="row">Cold Rolling Mill</th><td><i style={{ width: '50%', background: 'var(--amber)' }}></i></td><td>116.6 t</td></tr>
               </tbody>
             </table>
           </div>

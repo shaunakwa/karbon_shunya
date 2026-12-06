@@ -10,7 +10,7 @@ import { estimate } from '../demo/entries.js'
 
 const read = (f) => readFileSync(new URL(`../../public/data/${f}`, import.meta.url), 'utf8')
 const model = buildModel(FILES.map((f) => read(`${f}.csv`))) // throws if any shipped row is invalid
-const good = { date: '2026-03-29', shift: 'A', asset_id: 'CNC-01', activity_type: 'electricity', quantity: '100', unit: 'kWh' }
+const good = { date: '2026-03-29', shift: 'A', asset_id: 'PKL-01', activity_type: 'electricity', quantity: '100', unit: 'kWh' }
 const check = (row, extra = {}) => validate([{ ...good, ...row }], { ...model, ...extra })
 
 test('csv quoting, BOM and CRLF', () => {
@@ -65,12 +65,12 @@ test('pdf text is rebuilt into columns, blank cells included', () => {
 test('summary maths', () => {
   const s = summary(model.readings, model, emptyFilters)
   assert.ok(Math.abs(s.s1 + s.s2 + s.s3 - s.total) < 1e-9)
-  assert.ok(s.total > 150 && s.total < 220, String(s.total))
-  const furnace = summary(model.readings, model, { ...emptyFilters, machine: 'FUR-02' })
+  assert.ok(s.total > 30000 && s.total < 50000, String(s.total))
+  const furnace = summary(model.readings, model, { ...emptyFilters, machine: 'PKL-01' })
   assert.equal(furnace.s1, 0)
-  assert.ok(Math.abs(furnace.s2 - (furnace.energy * 0.71) / 1000) < 1e-9)
+  assert.ok(Math.abs(furnace.s2 - (furnace.energy * 0.675) / 1000) < 1e-9)
   const tiny = summary([check({ quantity: '1000' }).rows[0]], model, emptyFilters)
-  assert.equal(tiny.total, 0.71)
+  assert.equal(tiny.total, 0.675)
   assert.equal(tiny.delta, null)
 })
 
@@ -88,14 +88,14 @@ test('submitted entries count only once approved', () => {
 })
 
 test('live estimate', () => {
-  const e = estimate({ asset_id: 'CNC-01', activity_type: 'electricity', quantity: 1000, output_qty: 150 }, model)
-  assert.equal(e.tonnes, 0.71)
-  assert.equal(e.efficiency, 90)
-  assert.equal(estimate({ asset_id: 'CNC-01', activity_type: 'electricity', quantity: 0 }, model).efficiency, null)
+  const e = estimate({ asset_id: 'PKL-01', activity_type: 'electricity', quantity: 1000, output_qty: 50 }, model)
+  assert.equal(e.tonnes, 0.675)
+  assert.equal(e.efficiency, 92)
+  assert.equal(estimate({ asset_id: 'PKL-01', activity_type: 'electricity', quantity: 0 }, model).efficiency, null)
 })
 
 test('breakdowns add up to the summary', () => {
-  for (const filters of [emptyFilters, { ...emptyFilters, machine: 'BLR-05', period: 'Financial year' }, { ...emptyFilters, shift: 'C' }]) {
+  for (const filters of [emptyFilters, { ...emptyFilters, machine: 'BLR-06', period: 'Financial year' }, { ...emptyFilters, shift: 'C' }]) {
     const s = summary(model.readings, model, filters)
     const b = breakdown(model.readings, model, filters)
     const sum = (list) => list.reduce((a, x) => a + x, 0)
@@ -104,7 +104,7 @@ test('breakdowns add up to the summary', () => {
     assert.ok(Math.abs(machineTotal - sum(s.machines.map((m) => m.t))) < 1e-6)
     assert.ok(b.production.length > 0 && b.production.length <= 12)
   }
-  assert.equal(breakdown(model.readings, model, { ...emptyFilters, machine: 'BLR-05' }).energyUnit, 'L')
+  assert.equal(breakdown(model.readings, model, { ...emptyFilters, machine: 'BLR-06' }).energyUnit, 'MMBTU')
 })
 
 test('period ranges', () => {
@@ -121,7 +121,7 @@ test('bad storage is ignored', () => {
 })
 
 import { csvObjects as _csv } from './parse.js'
-import { auditCsv, computeBatch, fingerprint, lcaModel } from '../lca/engine.js'
+import { auditCsv, buildChain, computeBatch, fingerprint, fixes, lcaModel } from '../lca/engine.js'
 
 const lca = lcaModel({ model, products: _csv(read('products.csv')), bom: _csv(read('bom.csv')), workorders: _csv(read('workorders.csv')) })
 
@@ -141,17 +141,35 @@ test('LCA batches build and reconcile', () => {
   }
 })
 
-test('CBAM figure follows Annex I/II: covered -> direct only, uncovered -> null', () => {
-  const flange = computeBatch(lca.orders.find((w) => w.product_id === 'P-FLANGE'), lca, model.readings)
-  const valve = computeBatch(lca.orders.find((w) => w.product_id === 'P-VALVE'), lca, model.readings)
-  assert.equal(valve.covered, false)
-  assert.equal(valve.cbamPerUnit, null)
-  assert.equal(flange.covered, true)
-  // CBAM excludes electricity (Scope 2 process energy), so it must be below the full per-unit footprint
-  assert.ok(flange.cbamPerUnit > 0 && flange.cbamPerUnit < flange.perUnit, `cbam ${flange.cbamPerUnit} vs pcf ${flange.perUnit}`)
-  // and equals (scope1 + materials) / units
-  const materials = flange.parts.filter((p) => p.stage === 'Materials').reduce((a, p) => a + p.kgco2e, 0)
-  assert.ok(Math.abs(flange.cbamPerUnit - (flange.scope1 + materials) / flange.wo.good_units) < 1e-6)
+test('CBAM figure follows Annex I/II: covered -> direct and precursor steel only, uncovered -> null', () => {
+  const wo = lca.orders.find((w) => w.product_id === 'P-PPGI')
+  const coil = computeBatch(wo, lca, model.readings)
+  assert.equal(coil.covered, true)
+  assert.ok(coil.cbamPerUnit > 0 && coil.cbamPerUnit < coil.perUnit, `cbam ${coil.cbamPerUnit} vs pcf ${coil.perUnit}`)
+  const steel = coil.parts.filter((p) => p.factor_id === 'steel').reduce((a, p) => a + p.kgco2e, 0)
+  assert.ok(Math.abs(coil.cbamPerUnit - (coil.scope1 + steel) / coil.wo.good_units) < 1e-6)
+  const outside = computeBatch({ ...wo, product: { ...wo.product, covered: false } }, lca, model.readings)
+  assert.equal(outside.cbamPerUnit, null)
+})
+
+test('material process flow reconciles with the batch and reacts to edits', () => {
+  for (const wo of lca.orders) {
+    const result = computeBatch(wo, lca, model.readings)
+    const chain = buildChain(result, lca)
+    assert.ok(Math.abs(chain.total - result.total) < 1e-6 * result.total)
+    assert.ok(Math.abs(chain.perUnitUnder.machine_hours - chain.perUnit) < 1e-6)
+    assert.ok(Math.abs(chain.materials + chain.process + chain.overhead - chain.total) < 1e-6 * chain.total)
+    assert.ok(chain.balanced)
+    assert.ok(Math.abs(chain.rawIn - chain.scrap - chain.finished) < 1e-6)
+  }
+  const result = computeBatch(lca.orders.find((w) => w.product_id === 'P-PPGI'), lca, model.readings)
+  const base = buildChain(result, lca)
+  const worse = buildChain(result, lca, { edits: { 'CCL-04': { scrap: String(base.stages[4].scrap + 100) } } })
+  assert.ok(Math.abs(worse.finished - (base.finished - 100)) < 1e-6)
+  assert.ok(worse.perUnit > base.perUnit)
+  assert.ok(buildChain(result, lca, { boundary: 'gate' }).total < base.total)
+  assert.equal(buildChain(result, lca, { autoChain: false, edits: { 'CRM-02': { input: '1' } } }).balanced, false)
+  assert.ok(fixes(result, base, lca, 80000).every((f) => f.perUnit > 0 && f.payback > 0))
 })
 
 test('audit CSV and fingerprint are stable and content-addressed', async () => {
@@ -169,7 +187,7 @@ test('audit CSV and fingerprint are stable and content-addressed', async () => {
 
 test('allocation sensitivity reacts to the key', () => {
   // A heavy, cheap product and a light, costly one in the same month should rank differently by mass vs value.
-  const r = computeBatch(lca.orders.find((w) => w.product_id === 'P-HOUSING'), lca, model.readings)
+  const r = computeBatch(lca.orders.find((w) => w.product_id === 'P-GI'), lca, model.readings)
   const vals = Object.values(r.perUnitUnder)
   assert.ok(Math.max(...vals) >= Math.min(...vals))
   assert.ok(r.spreadPct >= 0 && Number.isFinite(r.spreadPct))

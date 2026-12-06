@@ -65,7 +65,7 @@ export default function DataInput({ role, data, model, addRows, submit, base }) 
           <p className="muted">Not connected to live devices: GitHub Pages cannot receive them. Paste device messages (JSON), or simulate readings for the shifts missing this month.</p>
           <label className="stack">Device messages
             <textarea rows="9" value={json} onChange={(e) => { setJson(e.target.value); setResult(null) }}
-              placeholder={'{"device_id":"EM-07","asset_id":"CNC-01","timestamp":"2026-03-29T06:00:00+05:30",\n "activity_type":"electricity","value":231.4,"unit":"kWh","output_qty":33,"run_hours":7.2}'} />
+              placeholder={'{"device_id":"EM-07","asset_id":"PKL-01","timestamp":"2026-03-29T06:00:00+05:30",\n "activity_type":"electricity","value":4150,"unit":"kWh","output_qty":198,"run_hours":7.2}'} />
           </label>
           <div className="row">
             <button className="btn" onClick={onMessages} disabled={!json.trim()}>Check messages</button>

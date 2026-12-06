@@ -101,8 +101,8 @@ export function breakdown(rows, model, filters) {
     if (r.shift) shifts['ABC'.indexOf(r.shift)][f.scope - 1] += tonnes(r)
   }
 
-  // Output can only be added up in one unit: the selected machine's, or all machines that count pieces.
-  const counted = model.machines.filter((m) => (filters.machine ? m.asset_id === filters.machine : m.output_unit === 'pcs'))
+  // Output can only be added up in one unit: the selected machine's, or all lines measured in tonnes.
+  const counted = model.machines.filter((m) => (filters.machine ? m.asset_id === filters.machine : m.output_unit === 't'))
   const own = Object.fromEntries(counted.map((m) => [m.asset_id, m]))
   const months = {}
   for (const r of matching) {

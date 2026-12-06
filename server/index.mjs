@@ -6,8 +6,10 @@ import { extname, join, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { DatabaseSync } from 'node:sqlite'
 import Anthropic from '@anthropic-ai/sdk'
-import { SAMPLE, BLANK } from '../src/audit/sample.js'
+import { SAMPLE, BLANK, upgrade } from '../src/audit/sample.js'
+import { SAMPLE_XYZ } from '../src/audit/sample_xyz.js'
 import { draft, provider } from './ai.mjs'
+import { reportPdf } from './pdf.mjs'
 import { applyEdit } from '../src/audit/rules.js'
 
 const root = fileURLToPath(new URL('..', import.meta.url))
@@ -49,6 +51,14 @@ export function start({ port = Number(process.env.PORT) || 8787, database = join
     password_hash TEXT NOT NULL)`)
   db.exec('CREATE TABLE IF NOT EXISTS sessions (token TEXT PRIMARY KEY, username TEXT NOT NULL, expires INTEGER NOT NULL)')
   db.prepare('INSERT OR IGNORE INTO audit VALUES (1, 1, ?)').run(JSON.stringify(SAMPLE))
+  // An audit saved by an earlier version is upgraded; the previous copy is kept in audit_backup.
+  db.exec('CREATE TABLE IF NOT EXISTS audit_backup (at TEXT NOT NULL, version INTEGER NOT NULL, data TEXT NOT NULL)')
+  const stored = db.prepare('SELECT version, data FROM audit').get()
+  const current = JSON.stringify(upgrade(JSON.parse(stored.data)))
+  if (current !== JSON.stringify(JSON.parse(stored.data))) {
+    db.prepare('INSERT INTO audit_backup VALUES (?, ?, ?)').run(new Date().toISOString(), stored.version, stored.data)
+    db.prepare('UPDATE audit SET version = version + 1, data = ?').run(current)
+  }
   for (const u of SEED_USERS) {
     const password = process.env[u.env]
     if (!password) continue
@@ -122,6 +132,15 @@ export function start({ port = Number(process.env.PORT) || 8787, database = join
       db.prepare('DELETE FROM sessions WHERE token = ?').run(token(req))
       return send({}, 200, { 'Set-Cookie': 'ks=; Path=/; Max-Age=0' })
     }
+    if (path === '/api/report.pdf' && req.method === 'GET') {
+      let pdf
+      try { pdf = await reportPdf(`http://127.0.0.1:${server.address().port}/`, token(req)) } catch (e) {
+        console.error(e.message)
+        throw fail(500, 'The server could not build the PDF. Run "npx playwright install chromium" once, or use Print.')
+      }
+      res.writeHead(200, { 'Content-Type': 'application/pdf', 'Content-Disposition': 'attachment; filename="karbon-shunya-audit-report.pdf"', 'Cache-Control': 'no-store' })
+      return res.end(pdf)
+    }
     if (path === '/api/audit' && req.method === 'GET') return send(read())
     if (path === '/api/audit' && req.method === 'PUT') {
       const { version, audit } = await body(req)
@@ -133,7 +152,7 @@ export function start({ port = Number(process.env.PORT) || 8787, database = join
     if (path === '/api/reset' && req.method === 'POST') {
       if (role !== 'auditor') throw fail(403, 'Only the auditor can reset the audit')
       const { kind } = await body(req)
-      return send(write(kind === 'blank' ? BLANK : SAMPLE))
+      return send(write(kind === 'blank' ? BLANK : kind === 'xyz' ? SAMPLE_XYZ : SAMPLE))
     }
     if (path === '/api/approve' && req.method === 'POST') {
       if (role !== 'auditor') throw fail(403, 'Only the auditor can issue the report')

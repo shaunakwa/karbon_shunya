@@ -35,7 +35,7 @@ export default function Analytics({ data, model, filters }) {
   )
   return (
     <>
-      <p className="note"><b>Synthetic sample data.</b> Monthly charts show up to 12 months; the others follow the period filter.</p>
+      <p className="note"><b>Illustrative sample data.</b> Monthly charts show up to 12 months; the others follow the period filter.</p>
       <div className="two">
         {card('Production vs energy', `Monthly, ${scope}`, view.production, `Monthly output and energy: ${b.production.map((m) => `${month(m.month)} ${Math.round(m.output)} ${b.outputUnit}, ${Math.round(m.energy)} ${b.energyUnit}`).join('; ')}`)}
         {card('Carbon intensity', `kgCO₂e per unit of output, ${scope}`, view.intensity, `Monthly carbon intensity: ${b.production.map((m) => `${month(m.month)} ${m.intensity.toPrecision(3)}`).join(', ')}`)}

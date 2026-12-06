@@ -17,6 +17,7 @@ import ManualInput from '../audit/ManualInput.jsx'
 import AuditDashboard from '../audit/AuditDashboard.jsx'
 import Report from '../audit/Report.jsx'
 import Login from '../audit/Login.jsx'
+import { SAMPLE_NOTICE } from '../audit/sample.js'
 
 const KEY = 'karbon-demo'
 const AUDIT_PAGES = ['manual', 'audit', 'report']
@@ -115,7 +116,7 @@ export default function App() {
       <div className="main">
         <div className="topbar">
           <button className="menu-toggle" aria-expanded={menu} onClick={() => setMenu(!menu)}>Menu</button>
-          <h1><small>{AUDIT_PAGES.includes(current) ? shared.audit.meta.client || 'New audit' : 'Apex Precision Manufacturing (ledger sample)'}</small>{title}</h1>
+          <h1><small>{AUDIT_PAGES.includes(current) ? shared.audit.meta.client || 'New audit' : 'XYZ Company (ledger sample)'}</small>{title}</h1>
           {(current === 'dashboard' || View) && (
             <div className="filters">
               {Object.entries(options).map(([key, [label, list]]) => (
@@ -131,12 +132,14 @@ export default function App() {
         </div>
         <main className="content">
           {failure && <p className="problem" role="alert">{failure}</p>}
+          {!AUDIT_PAGES.includes(current) && <p className="sample-mark">{SAMPLE_NOTICE}</p>}
+          {current === 'manual' && shared.audit.meta.sample && <p className="sample-mark">{SAMPLE_NOTICE}</p>}
           {current === 'manual'
             ? <ManualInput audit={shared.audit} result={result} update={shared.update} action={shared.action} role={role} />
             : current === 'audit'
             ? <AuditDashboard audit={shared.audit} result={result} />
             : current === 'report'
-            ? <Report audit={shared.audit} result={result} role={role} ai={session.ai} action={shared.action} update={shared.update} />
+            ? <Report audit={shared.audit} result={result} role={role} ai={session.ai} action={shared.action} update={shared.update} flush={shared.flush} />
             : current === 'dashboard'
             ? <Dashboard data={data} model={model} filters={filters} role={role} resolve={resolve} />
             : current === 'input'
@@ -144,7 +147,7 @@ export default function App() {
             : current === 'approvals'
             ? <Approvals data={data} model={model} resolve={resolve} />
             : current === 'lca'
-            ? (lca && !lca.error ? <Lca data={data} lca={lca} /> : <p className="loading" role="status">Loading product data…</p>)
+            ? (lca && !lca.error ? <Lca data={data} lca={lca} role={role} audit={shared.audit} update={shared.update} /> : <p className="loading" role="status">Loading product data…</p>)
             : View
             ? <View data={data} model={model} filters={filters} />
             : null}
