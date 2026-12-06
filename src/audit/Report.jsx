@@ -4,6 +4,7 @@ import { energyCharts } from './AuditDashboard.jsx'
 import { Calcs, Flag, Table, bars, currentChart, lines } from './parts.jsx'
 import { DiagnosticFlow, EnergyLossFlow, LcaBoundary, MassFlow, ProductFlow, Roadmap, balance } from './diagrams.jsx'
 import { SAMPLE_NOTICE } from './sample.js'
+import SignatureBlock from './SignatureBlock.js'
 import { DUMMY_VALUES, XYZ_NOTICE } from './sample_xyz.js'
 import { returnedAll, secondLifeAll } from '../lca/circularity.js'
 import { STATIC } from './api.js'
@@ -55,6 +56,8 @@ export default function Report({ audit, result: r, role, ai, action, update, flu
   const [busy, setBusy] = useState('')
   const [message, setMessage] = useState('')
   const [signer, setSigner] = useState('')
+  const [aea, setAea] = useState('')
+  const [designation, setDesignation] = useState('')
   const auditor = role === 'auditor'
   const draft = audit.ai
   const e = r.encon
@@ -358,7 +361,7 @@ export default function Report({ audit, result: r, role, ai, action, update, flu
         <Table head={['Fuel', 'Unit', 'Average GCV (kcal/unit)', 'Quantity', 'Used for power generation', 'Used for process heat', 'Used as raw material', 'Million kcal', 'TOE', 'Cost (Rs Lakh)']} rows={form1(r.sources.filter((s) => !s.electric))} />
         <h3>Part C: Total energy and SEC</h3>
         <Calcs items={[r.mkcal, r.toe, r.cost, r.sec.toe, r.sec.electrical, r.sec.thermal, r.sec.kcalKg]} />
-        <div className="sign"><p>Signature of Energy Manager: ______________</p><p>Signature of Accredited Energy Auditor: ______________</p><p>Date: ______________</p></div>
+        <SignatureBlock approval={audit.approval} manager="Signature of Energy Manager" first />
       </section>
 
       <section className="sec form">
@@ -367,7 +370,7 @@ export default function Report({ audit, result: r, role, ai, action, update, flu
         <Table wide head={['Sr. No.', 'Measure title and description', 'Target equipment / process', 'Horizon', 'Electrical savings (kWh)', 'Thermal savings', 'Energy savings (TOE/yr)', 'Cost savings (Rs Lakh/yr)', 'Investment (Rs Lakh)', 'Payback (months)', 'Risks']}
           rows={[...e.list.map((x, i) => [i + 1, `${x.title}: ${x.existing} → ${x.proposed}`, target(x), x.category, r2(x.elec, 0), x.thermal ? `${fmt(x.thermal)} ${x.uom}` : '0', rv(x.toe), rv(x.savings), x.investment, rv(x.payback), x.issues]), [NA, 'Total', NA, NA, r2(e.elec, 0), e.thermalText, rv(e.toe), rv(e.savings), rv(e.investment), rv(e.payback), NA]]} />
         <p className="muted">Total payback is investment-weighted: total investment / total annual saving × 12.</p>
-        <div className="sign"><p>Signature of Accredited Energy Auditor: ______________</p><p>Countersigned by Energy Manager: ______________</p><p>Date: ______________</p></div>
+        <SignatureBlock approval={audit.approval} manager="Countersigned by Energy Manager" />
       </section>
 
       <section className="sec form">
@@ -399,7 +402,7 @@ export default function Report({ audit, result: r, role, ai, action, update, flu
           {audit.template.name && <button className="ghost" onClick={() => update((a) => { a.template = { name: '', text: '' } })}>Remove “{audit.template.name}”</button>}
         </div>
         <p className="muted">{STATIC ? 'Export PDF opens the print window. Choose “Save as PDF”, A4, Landscape, with “Background graphics” ticked.' : 'Export PDF downloads an A4 landscape file with page numbers.'}{auditor && !ai && (STATIC ? ' AI drafting is off in the online demo.' : ' AI drafting is off: add ANTHROPIC_API_KEY or GEMINI_API_KEY to .env and restart the server.')}{auditor && ai && ` AI drafting sends this audit’s data and uploaded format to ${ai}.`}</p>
-        {auditor && !audit.approval && <form className="row" onSubmit={(ev) => { ev.preventDefault(); run('approve', () => action('approve', { name: signer })) }}><input className="signer" aria-label="Signing auditor name" placeholder="Signing auditor name" value={signer} onChange={(ev) => setSigner(ev.target.value)} /><button className="ghost" disabled={!signer.trim() || r.missing.length > 0}>Sign off report</button>{r.missing.length > 0 && <small>Resolve missing data first.</small>}</form>}
+        {auditor && !audit.approval && <form className="row" onSubmit={(ev) => { ev.preventDefault(); run('approve', () => action('approve', { name: signer, aea, designation })) }}><input className="signer" aria-label="Signing auditor name" placeholder="Signing auditor name" value={signer} onChange={(ev) => setSigner(ev.target.value)} /><input className="signer" aria-label="Accreditation number" placeholder="Accreditation number (e.g. AEA-0261)" value={aea} onChange={(ev) => setAea(ev.target.value)} /><input className="signer" aria-label="Designation" placeholder="Designation (optional)" value={designation} onChange={(ev) => setDesignation(ev.target.value)} /><button className="ghost" disabled={!signer.trim() || !aea.trim() || r.missing.length > 0}>Sign off report</button>{r.missing.length > 0 && <small>Resolve missing data first.</small>}</form>}
         <p className="status" role="status">{message}</p>
       </div>
       {auditor && draft?.enconSuggestions?.length > 0 && (
