@@ -1,5 +1,5 @@
-// XYZ Steel Coated Products, the plant: energy audit sample (FY 2024-25).
-// Values come from the an accredited energy auditor (name withheld) report of 14 Oct 2025, except the ones listed in DUMMY_VALUES
+// XYZ Company: energy audit sample (FY 2024-25).
+// Values come from a source audit report by an accredited energy auditor (name withheld), except the ones listed in DUMMY_VALUES
 // and the ASSUMPTIONS, which the report does not give. Every DUMMY value is listed on screen and in the report.
 import { SAMPLE } from './sample.js'
 
@@ -227,7 +227,7 @@ const REPORT = {
    "output": "Pickled HR coil (HRPO)",
    "outputQty": "497366",
    "waste": "10150 MT scrap",
-   "energy": "Electricity; acid heated by ARP/boiler"
+   "utility": "Electricity; acid heated by ARP/boiler"
   },
   {
    "name": "Cold rolling mill",
@@ -238,7 +238,7 @@ const REPORT = {
    "output": "Cold rolled full hard coil (CRFH)",
    "outputQty": "410017",
    "waste": "12681 MT scrap",
-   "energy": "Electricity"
+   "utility": "Electricity"
   },
   {
    "name": "CGL (continuous galvanizing line)",
@@ -249,7 +249,7 @@ const REPORT = {
    "output": "GI / GL coil",
    "outputQty": "317225",
    "waste": "6474 MT scrap",
-   "energy": "Electricity, RLNG"
+   "utility": "Electricity, RLNG"
   },
   {
    "name": "CCL (colour coating line)",
@@ -260,7 +260,7 @@ const REPORT = {
    "output": "PPGI / PPGL coil",
    "outputQty": "113837",
    "waste": "1150 MT scrap",
-   "energy": "Electricity, RLNG"
+   "utility": "Electricity, RLNG"
   },
   {
    "name": "ARP (acid regeneration plant)",
@@ -271,7 +271,7 @@ const REPORT = {
    "output": "Regenerated acid",
    "outputQty": "",
    "waste": "",
-   "energy": "RLNG, electricity"
+   "utility": "RLNG, electricity"
   },
   {
    "name": "Boiler (6.3 TPH, runs at 2.4-2.5 TPH)",
@@ -282,7 +282,7 @@ const REPORT = {
    "output": "Steam",
    "outputQty": "",
    "waste": "",
-   "energy": "RLNG"
+   "utility": "RLNG"
   },
   {
    "name": "Chiller plant (3 x 189 TR)",
@@ -293,7 +293,7 @@ const REPORT = {
    "output": "Chilled water",
    "outputQty": "",
    "waste": "",
-   "energy": "Electricity"
+   "utility": "Electricity"
   },
   {
    "name": "Compressed air (centrifugal, 4000 CFM)",
@@ -304,7 +304,7 @@ const REPORT = {
    "output": "Compressed air",
    "outputQty": "",
    "waste": "",
-   "energy": "Electricity"
+   "utility": "Electricity"
   },
   {
    "name": "Cooling towers",
@@ -315,7 +315,7 @@ const REPORT = {
    "output": "Cooling water",
    "outputQty": "",
    "waste": "",
-   "energy": "Electricity"
+   "utility": "Electricity"
   },
   {
    "name": "ZLD plant",
@@ -326,14 +326,14 @@ const REPORT = {
    "output": "Recovered water, salts",
    "outputQty": "",
    "waste": "",
-   "energy": "Electricity"
+   "utility": "Electricity"
   }
  ],
  "monthly": [
   {
    "month": "Apr",
    "kwh": "5629600",
-   "gas": "39349",
+   "gas": "991594.8",
    "l1": "38265",
    "l2": "26312",
    "l3": "10011"
@@ -341,7 +341,7 @@ const REPORT = {
   {
    "month": "May",
    "kwh": "5033172",
-   "gas": "39869",
+   "gas": "1004698.8",
    "l1": "43536",
    "l2": "26172",
    "l3": "11104"
@@ -349,7 +349,7 @@ const REPORT = {
   {
    "month": "Jun",
    "kwh": "6246298",
-   "gas": "39738",
+   "gas": "1001397.6",
    "l1": "40101",
    "l2": "26164",
    "l3": "10192"
@@ -357,7 +357,7 @@ const REPORT = {
   {
    "month": "Jul",
    "kwh": "6906346",
-   "gas": "43432",
+   "gas": "1094486.4",
    "l1": "43190",
    "l2": "26928",
    "l3": "13248"
@@ -365,7 +365,7 @@ const REPORT = {
   {
    "month": "Aug",
    "kwh": "6594480",
-   "gas": "41189",
+   "gas": "1037962.8",
    "l1": "40601",
    "l2": "27267",
    "l3": "13606"
@@ -373,7 +373,7 @@ const REPORT = {
   {
    "month": "Sep",
    "kwh": "5969346",
-   "gas": "40888",
+   "gas": "1030377.6",
    "l1": "40184",
    "l2": "25297",
    "l3": "12155"
@@ -381,7 +381,7 @@ const REPORT = {
   {
    "month": "Oct",
    "kwh": "5986283",
-   "gas": "38558",
+   "gas": "971661.6",
    "l1": "40857",
    "l2": "25697",
    "l3": "10269"
@@ -389,7 +389,7 @@ const REPORT = {
   {
    "month": "Nov",
    "kwh": "6102390",
-   "gas": "37182",
+   "gas": "936986.4",
    "l1": "42129",
    "l2": "28752",
    "l3": "7253"
@@ -397,7 +397,7 @@ const REPORT = {
   {
    "month": "Dec",
    "kwh": "5877962",
-   "gas": "38730",
+   "gas": "975996",
    "l1": "44671",
    "l2": "24253",
    "l3": "5843"
@@ -405,7 +405,7 @@ const REPORT = {
   {
    "month": "Jan",
    "kwh": "5992682",
-   "gas": "38689",
+   "gas": "974962.8",
    "l1": "43066",
    "l2": "27295",
    "l3": "6924"
@@ -413,7 +413,7 @@ const REPORT = {
   {
    "month": "Feb",
    "kwh": "5364886",
-   "gas": "33789",
+   "gas": "851482.8",
    "l1": "33563",
    "l2": "24058",
    "l3": "6831"
@@ -421,7 +421,7 @@ const REPORT = {
   {
    "month": "Mar",
    "kwh": "6075578",
-   "gas": "39431",
+   "gas": "993661.2",
    "l1": "47203",
    "l2": "29030",
    "l3": "6401"
@@ -444,12 +444,12 @@ const REPORT = {
   {
    "name": "RLNG",
    "category": "gas",
-   "unit": "MMBTU",
+   "unit": "SCM",
    "qty": "",
-   "gcv": "252000",
-   "ef": "59.19",
-   "efSource": "Source audit report (XYZ Company, FY 2024-25), Table 4: 0.2349 gCO2/kcal x 252,000 kcal/MMBTU",
-   "rate": "986",
+   "gcv": "10000",
+   "ef": "2.349",
+   "efSource": "Source audit report (XYZ Company, FY 2024-25), Table 4: 0.2349 gCO2/kcal x 10,000 kcal/SCM (GCV 10,000 kcal/SCM)",
+   "rate": "39.127",
    "qtyPower": "0",
    "qtyProcess": "",
    "qtyRaw": "0"
@@ -485,25 +485,25 @@ const REPORT = {
    "name": "CGL line incl. furnace",
    "line": "CGL",
    "kwh": "27202456",
-   "gas": "247990"
+   "gas": "6249348"
   },
   {
    "name": "CCL line incl. ovens",
    "line": "CCL",
    "kwh": "4775016",
-   "gas": "70580"
+   "gas": "1778616"
   },
   {
    "name": "ARP",
    "line": "Utility",
    "kwh": "0",
-   "gas": "92937"
+   "gas": "2342012.4"
   },
   {
    "name": "Boiler",
    "line": "Utility",
    "kwh": "0",
-   "gas": "59146"
+   "gas": "1490479.2"
   },
   {
    "name": "Utilities and others (balance)",
@@ -873,8 +873,8 @@ const REPORT = {
    "existing": "No heat recovery; stack 165-185 deg C",
    "proposed": "Air pre-heater; 1% efficiency per 22 deg C drop",
    "elecKwh": "",
-   "thermalQty": "2016.89",
-   "thermalUom": "MMBTU",
+   "thermalQty": "50825.63",
+   "thermalUom": "SCM",
    "thermalGcv": "",
    "thermalEf": "",
    "elecRate": "",
@@ -891,8 +891,8 @@ const REPORT = {
    "existing": "No online O2 monitoring",
    "proposed": "Online O2 control; 8% fuel saving assumed",
    "elecKwh": "",
-   "thermalQty": "4731.71",
-   "thermalUom": "MMBTU",
+   "thermalQty": "119239.09",
+   "thermalUom": "SCM",
    "thermalGcv": "",
    "thermalEf": "",
    "elecRate": "",
@@ -1017,8 +1017,8 @@ const REPORT = {
    "existing": "CO 1848 ppm, O2 5.9%, burners not tuned",
    "proposed": "Online burner control, excess air 5-7%; 2% saving",
    "elecKwh": "",
-   "thermalQty": "4959.8",
-   "thermalUom": "MMBTU",
+   "thermalQty": "124986.96",
+   "thermalUom": "SCM",
    "thermalGcv": "",
    "thermalEf": "",
    "elecRate": "",
@@ -1089,8 +1089,8 @@ const REPORT = {
    "existing": "Skin 70-80 deg C",
    "proposed": "Better insulation or refractory; 80% loss cut",
    "elecKwh": "",
-   "thermalQty": "1701.29",
-   "thermalUom": "MMBTU",
+   "thermalQty": "42872.51",
+   "thermalUom": "SCM",
    "thermalGcv": "",
    "thermalEf": "",
    "elecRate": "",

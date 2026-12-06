@@ -174,11 +174,14 @@ button.link{border:0;background:none;text-decoration:underline;cursor:pointer}
 @media(max-width:1080px){.three{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:480px){.figures{grid-template-columns:minmax(0,1fr);gap:12px}}
 
-.lca{display:grid;grid-template-columns:minmax(0,420px) minmax(0,1fr);gap:16px;align-items:start}
+.lca{display:grid;grid-template-columns:minmax(0,580px) minmax(0,1fr);gap:16px;align-items:start}
 .lca-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}
 .inline{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--muted)}
 .inline select{padding:7px 10px;border:1.5px solid var(--line);border-radius:8px;background:var(--surface);font:13px var(--sans);color:var(--text)}
 .batches tr{cursor:pointer}
+.batches{font-size:12px}
+.batches th,.batches td{white-space:nowrap;padding-left:6px;padding-right:6px}
+.batches th[scope=row]{white-space:normal;min-width:120px}
 .batches tbody tr[aria-selected=true]{background:#f0f7f3}
 .batches tbody tr:hover{background:var(--surface-2,#fbfcfb)}
 .batches th small{display:block;font-size:11px;color:var(--muted-2,#8a958f)}
@@ -235,3 +238,7 @@ button.link{border:0;background:none;text-decoration:underline;cursor:pointer}
 .overhead{border:1.5px dashed var(--line);border-radius:8px;padding:10px 14px;margin-top:10px}
 .overhead h3{margin:0 0 4px;font:700 13px var(--sans)}
 .overhead p{margin:2px 0}
+
+.tag-dummy { display: inline-block; font-size: 0.7rem; font-weight: 700; letter-spacing: 0.04em; padding: 0.1rem 0.45rem; border: 1px solid #b45309; border-radius: 4px; color: #b45309; vertical-align: middle; }
+.small { font-size: 0.78rem; }
+.scope3-box { border-style: dashed; }

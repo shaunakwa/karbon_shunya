@@ -1,4 +1,5 @@
 // Illustrative steel coil plant. Not actual data of any company.
+import { toMetricGas } from './units.js'
 export const CLIENT = 'XYZ Company'
 export const SAMPLE_NOTICE = 'Illustrative sample data — not actual XYZ Company data'
 export const LIFE_STAGES = ['', 'Raw Material', 'Manufacturing', 'Active Use & Operation', 'Mid-Life Overhaul', 'End-of-Life']
@@ -14,7 +15,7 @@ const SEASON = [0.96, 0.99, 0.94, 0.92, 0.95, 0.98, 1.02, 1.01, 1.05, 1.06, 1.0,
 const DIESEL = [3300, 3400, 3600, 3900, 3800, 3500, 3300, 3200, 3400, 3500, 3500, 3600]
 const LPG = [1450, 1500, 1400, 1380, 1420, 1500, 1560, 1550, 1580, 1600, 1520, 1540]
 const monthly = MONTHS.map((month, i) => ({
-  month, kwh: Math.round(1450000 * SEASON[i]), gas: Math.round(9200 * SEASON[i] + (i % 3) * 110),
+  month, kwh: Math.round(1450000 * SEASON[i]), gas: Math.round((9200 * SEASON[i] + (i % 3) * 110) * 25.2),
   l1: Math.round(15800 * SEASON[i]), l2: Math.round(11900 * SEASON[i]), l3: Math.round(7400 * SEASON[i]),
   diesel: DIESEL[i], lpg: LPG[i], fo: '', coal: '',
 }))
@@ -48,29 +49,29 @@ export const SAMPLE = {
     { name: 'Flue gas analyser', parameter: 'O2, CO, CO2, temperature', make: 'Sample FG-2', range: '0-21% O2', accuracy: '±0.2% O2', calibration: 'Valid to 2027-01' },
   ],
   processes: [
-    { name: 'Pickling', auxiliary: 'No', description: 'Acid removal of mill scale from hot-rolled coil; part of the pickled coil is dispatched or stocked', input: 'Hot-rolled coil', inputQty: '193000', output: 'Pickled coil', outputQty: '189000', waste: '3800', energy: 'Electricity, RLNG' },
-    { name: 'Cold rolling mill (CRM)', auxiliary: 'No', description: 'Thickness reduction of pickled coil', input: 'Pickled coil', inputQty: '148000', output: 'Cold-rolled coil', outputQty: '145000', waste: '2800', energy: 'Electricity' },
-    { name: 'CGL', auxiliary: 'No', description: 'Continuous galvanizing line with annealing furnace; part of the galvanized coil is dispatched or stocked', input: 'Cold-rolled coil', inputQty: '145000', output: 'Galvanized coil', outputQty: '142000', waste: '2800', energy: 'Electricity, RLNG' },
-    { name: 'CCL', auxiliary: 'No', description: 'Colour coating line with paint curing ovens', input: 'Galvanized coil', inputQty: '90500', output: 'Colour-coated coil', outputQty: '88000', waste: '2300', energy: 'Electricity, RLNG' },
-    { name: 'Compressed air station', auxiliary: 'Yes', description: 'Screw compressors supplying all lines', input: '', inputQty: '', output: 'Compressed air', outputQty: '', waste: '', energy: 'Electricity' },
-    { name: 'Cooling water, boiler and utilities', auxiliary: 'Yes', description: 'Cooling water pumps, cooling towers and process steam boiler', input: '', inputQty: '', output: 'Cooling water, steam', outputQty: '', waste: '', energy: 'Electricity, RLNG' },
-    { name: 'Effluent treatment and acid regeneration', auxiliary: 'Yes', description: 'Non-flow plant treating pickling effluent', input: '', inputQty: '', output: 'Treated water', outputQty: '', waste: '', energy: 'Electricity' },
+    { name: 'Pickling', auxiliary: 'No', description: 'Acid removal of mill scale from hot-rolled coil; part of the pickled coil is dispatched or stocked', input: 'Hot-rolled coil', inputQty: '193000', output: 'Pickled coil', outputQty: '189000', waste: '3800', utility: 'Electricity, RLNG' },
+    { name: 'Cold rolling mill (CRM)', auxiliary: 'No', description: 'Thickness reduction of pickled coil', input: 'Pickled coil', inputQty: '148000', output: 'Cold-rolled coil', outputQty: '145000', waste: '2800', utility: 'Electricity' },
+    { name: 'CGL', auxiliary: 'No', description: 'Continuous galvanizing line with annealing furnace; part of the galvanized coil is dispatched or stocked', input: 'Cold-rolled coil', inputQty: '145000', output: 'Galvanized coil', outputQty: '142000', waste: '2800', utility: 'Electricity, RLNG' },
+    { name: 'CCL', auxiliary: 'No', description: 'Colour coating line with paint curing ovens', input: 'Galvanized coil', inputQty: '90500', output: 'Colour-coated coil', outputQty: '88000', waste: '2300', utility: 'Electricity, RLNG' },
+    { name: 'Compressed air station', auxiliary: 'Yes', description: 'Screw compressors supplying all lines', input: '', inputQty: '', output: 'Compressed air', outputQty: '', waste: '', utility: 'Electricity' },
+    { name: 'Cooling water, boiler and utilities', auxiliary: 'Yes', description: 'Cooling water pumps, cooling towers and process steam boiler', input: '', inputQty: '', output: 'Cooling water, steam', outputQty: '', waste: '', utility: 'Electricity, RLNG' },
+    { name: 'Effluent treatment and acid regeneration', auxiliary: 'Yes', description: 'Non-flow plant treating pickling effluent', input: '', inputQty: '', output: 'Treated water', outputQty: '', waste: '', utility: 'Electricity' },
   ],
   monthly,
   sources: [
     { name: 'Grid electricity', category: 'grid', unit: 'kWh', qty: '', gcv: '860', ef: '', efSource: '', rate: '8.2', qtyPower: '', qtyProcess: '', qtyRaw: '', monthKey: 'kwh', status: 'Standard default' },
-    { name: 'RLNG', category: 'gas', unit: 'MMBTU', qty: '', gcv: '252000', ef: '53.06', efSource: 'US EPA GHG Emission Factors Hub (HHV basis); verify', rate: '1150', qtyPower: '0', qtyProcess: '', qtyRaw: '0', monthKey: 'gas', status: 'Standard default' },
+    { name: 'RLNG', category: 'gas', unit: 'SCM', qty: '', gcv: '10000', ef: '2.106', efSource: 'US EPA GHG Emission Factors Hub (HHV basis), per SCM at 10,000 kcal/SCM; verify', rate: '45.63', qtyPower: '0', qtyProcess: '', qtyRaw: '0', monthKey: 'gas', status: 'Standard default' },
     { name: 'Diesel (DG sets)', category: 'liquid', unit: 'L', qty: '', gcv: '9100', ef: '2.66155', efSource: 'UK DESNZ mineral diesel (secondary); verify', rate: '92', qtyPower: '42000', qtyProcess: '', qtyRaw: '0', monthKey: 'diesel', status: 'Standard default' },
     { name: 'LPG (cutting and canteen)', category: 'gas', unit: 'kg', qty: '', gcv: '11900', ef: '2.93936', efSource: 'UK DESNZ LPG (secondary); verify', rate: '95', qtyPower: '0', qtyProcess: '', qtyRaw: '0', monthKey: 'lpg', status: 'Standard default' },
   ],
   machines: [
-    { name: 'CCL curing oven', line: 'CCL', kwh: '2100000', gas: '48000', mfaIn: '90500', mfaOut: '88000', mfaWaste: '2300', lifeStage: 'Mid-Life Overhaul', nineR: 'R5 Refurbish' },
-    { name: 'CGL annealing furnace', line: 'CGL', kwh: '3600000', gas: '57000', mfaIn: '145000', mfaOut: '142000', mfaWaste: '2800', lifeStage: 'Active Use & Operation', nineR: 'R2 Reduce' },
-    { name: 'Pickling line drives', line: 'Pickling', kwh: '3900000', gas: '3500', mfaIn: '193000', mfaOut: '189000', mfaWaste: '3800', lifeStage: 'Active Use & Operation', nineR: '' },
+    { name: 'CCL curing oven', line: 'CCL', kwh: '2100000', gas: '1209600', mfaIn: '90500', mfaOut: '88000', mfaWaste: '2300', lifeStage: 'Mid-Life Overhaul', nineR: 'R5 Refurbish' },
+    { name: 'CGL annealing furnace', line: 'CGL', kwh: '3600000', gas: '1436400', mfaIn: '145000', mfaOut: '142000', mfaWaste: '2800', lifeStage: 'Active Use & Operation', nineR: 'R2 Reduce' },
+    { name: 'Pickling line drives', line: 'Pickling', kwh: '3900000', gas: '88200', mfaIn: '193000', mfaOut: '189000', mfaWaste: '3800', lifeStage: 'Active Use & Operation', nineR: '' },
     { name: 'CRM mill drives', line: 'CRM', kwh: '2200000', gas: '0', mfaIn: '148000', mfaOut: '145000', mfaWaste: '2800', lifeStage: 'Active Use & Operation', nineR: '' },
     { name: 'Air compressors', line: 'Utility', kwh: '2850000', gas: '0', mfaIn: '', mfaOut: '', mfaWaste: '', lifeStage: 'Active Use & Operation', nineR: 'R4 Repair' },
     { name: 'Cooling water pumps', line: 'Utility', kwh: '1750000', gas: '0', mfaIn: '', mfaOut: '', mfaWaste: '', lifeStage: 'Active Use & Operation', nineR: '' },
-    { name: 'Process steam boiler', line: 'Utility', kwh: '250000', gas: '2500', mfaIn: '', mfaOut: '', mfaWaste: '', lifeStage: 'Active Use & Operation', nineR: '' },
+    { name: 'Process steam boiler', line: 'Utility', kwh: '250000', gas: '63000', mfaIn: '', mfaOut: '', mfaWaste: '', lifeStage: 'Active Use & Operation', nineR: '' },
   ],
   motors: [
     { name: 'M01 Pickling pump', rated: '75', active: '46', efficiency: '94' }, { name: 'M02 CGL blower', rated: '110', active: '86', efficiency: '95' },
@@ -103,7 +104,7 @@ export const SAMPLE = {
   ],
   previous: [
     { measure: 'Variable frequency drive on cooling water pump', equipment: 'Cooling water pumps', year: '2022-23', estSaving: '14', investment: '9', status: 'Implemented', actualElec: '152000', actualThermal: '', remarks: 'Verified from sub-meter' },
-    { measure: 'Annealing furnace insulation repair', equipment: 'CGL annealing furnace', year: '2022-23', estSaving: '32', investment: '18', status: 'Partially implemented', actualElec: '', actualThermal: '1900', remarks: 'Balance work in next shutdown' },
+    { measure: 'Annealing furnace insulation repair', equipment: 'CGL annealing furnace', year: '2022-23', estSaving: '32', investment: '18', status: 'Partially implemented', actualElec: '', actualThermal: '47880', remarks: 'Balance work in next shutdown' },
     { measure: 'LED lighting in coil storage bays', equipment: 'Lighting', year: '2022-23', estSaving: '6', investment: '7', status: 'Not implemented', actualElec: '', actualThermal: '', remarks: 'Budget not released' },
   ],
   oven: { name: 'CCL curing oven', c: '73.5', h: '23.5', o: '0', s: '0', moisture: '0', gcv: '13000', o2: '7.5', co: '0.01', co2: '7.6', flueT: '330', ambT: '32', humidity: '0.018', surface: '4', openings: '5', other: '12', benchmark: '65' },
@@ -111,7 +112,7 @@ export const SAMPLE = {
   pm: { machine: 'M03 Compressor 1', hours: '7', ul: '220', ll: '120', readings },
   encon: [
     { title: 'Fix compressed air leaks and lower header pressure', category: 'Short', equipment: 'Air compressors', existing: 'Leakage and excess header pressure', proposed: 'Leak survey, repair and pressure set-point reduction', elecKwh: '285000', thermalQty: '', thermalUom: '', elecRate: '', thermalRate: '', investment: '4.5', issues: 'Weekend shutdown needed', status: 'accepted', origin: 'Sample' },
-    { title: 'Recuperator on curing oven exhaust', category: 'Mid', equipment: 'CCL curing oven', existing: 'Hot exhaust vented', proposed: 'Preheat combustion air with exhaust heat', elecKwh: '', thermalQty: '3800', thermalUom: 'MMBTU', elecRate: '', thermalRate: '', investment: '38', issues: 'Duct space and line stoppage', status: 'accepted', origin: 'Sample' },
+    { title: 'Recuperator on curing oven exhaust', category: 'Mid', equipment: 'CCL curing oven', existing: 'Hot exhaust vented', proposed: 'Preheat combustion air with exhaust heat', elecKwh: '', thermalQty: '95760', thermalUom: 'SCM', elecRate: '', thermalRate: '', investment: '38', issues: 'Duct space and line stoppage', status: 'accepted', origin: 'Sample' },
   ],
   lca: { goal: 'Estimate the energy-related footprint of finished coil', scope: 'On-site fuel combustion and purchased electricity', boundary: 'Gate-to-gate (energy); upstream steel and downstream stages excluded', unit: '1 MT of finished colour-coated coil' },
   quality: 'Illustrative sample data. Tariffs, calorific values, emission factors, capacity and activity data are standard defaults to be replaced with plant bills, site records and verified sources.',
@@ -136,7 +137,8 @@ const OLD_SAMPLE = 'Sample Coil Processing Ltd (synthetic)'
 const fill = (defaults, row) => ({ ...defaults, ...row })
 
 // Brings a stored audit up to the current shape. The earlier built-in sample is replaced by the current one.
-export function upgrade(audit) {
+export function upgrade(stored) {
+  const audit = toMetricGas(stored) // gas used to be stored in MMBTU
   if (audit.meta?.client === OLD_SAMPLE) return SAMPLE
   if (audit.scope3 && audit.previous && audit.framework) return audit.secondLife && audit.returns ? audit : { ...audit, secondLife: audit.secondLife ?? [], returns: audit.returns ?? [] }
   return {

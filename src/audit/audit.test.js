@@ -1,6 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { compute, encon, loadingRemark } from './calc.js'
+import { compute, encon, fmt, loadingRemark } from './calc.js'
+import { conclusion, keyFindings, splitLine } from './findings.js'
 import { BLANK, SAMPLE } from './sample.js'
 
 const near = (a, b, tol = 1e-6) => assert.ok(Math.abs(a - b) < tol, `${a} != ${b}`)
@@ -13,7 +14,7 @@ test('energy, TOE and Scope 2 match hand calculations', () => {
   near(grid.toe.value, grid.mkcal.value / 10)
   near(grid.co2.value, (kwh * 0.675) / 1000)
   near(r.emissions.value, r.scope1.value + r.scope2.value)
-  near(r.months.rows[0].gasMkcal.value, SAMPLE.monthly[0].gas * 0.252)
+  near(r.months.rows[0].gasMkcal.value, (SAMPLE.monthly[0].gas * 10000) / 1e6)
   near(compute({ ...SAMPLE, meta: { ...SAMPLE.meta, fy: '2024-25' } }).sources[0].co2.value, (kwh * 0.71) / 1000)
   assert.deepEqual(r.missing, [])
 })
@@ -21,6 +22,43 @@ test('energy, TOE and Scope 2 match hand calculations', () => {
 test('motor loading bands', () => {
   assert.deepEqual([69.9, 70, 85, 85.1].map(loadingRemark), ['Under Loading', 'Sufficient Loading', 'Sufficient Loading', 'Optimal or High Loading'])
   near(r.motors[0].loading.value, (46 / 75) * 100)
+})
+
+test('motor loading: BEE method divides by efficiency first', () => {
+  const m = compute({ ...SAMPLE, motors: [{ name: 'T', rated: '7.5', active: '5.96', efficiency: '88' }] }).motors[0]
+  near(m.loading.value, 79.4667, 1e-3)
+  near(m.bee.value, 69.9, 0.05)
+  assert.equal(m.band, 'Under Loading')
+  assert.equal(m.remark, 'Under Loading')
+  const noEff = compute({ ...SAMPLE, motors: [{ name: 'T', rated: '7.5', active: '5.96', efficiency: '' }] }).motors[0]
+  assert.equal(noEff.bee, null)
+  assert.match(noEff.remark, /efficiency not given/)
+})
+
+test('key findings and conclusion use the same numbers as the dashboard', () => {
+  const list = keyFindings(SAMPLE, r)
+  assert.ok(list.length >= 6 && list.length <= 10, String(list.length))
+  const text = list.join(' ')
+  for (const v of [fmt(r.toe.value, 0), fmt(r.mkcal.value, 0), fmt(r.emissions.value, 0), fmt(r.scope1.value, 0), fmt(r.scope2.value, 0), fmt(r.sec.toe.value, 4), fmt(r.encon.savings.value, 1)]) assert.ok(text.includes(v), `${v} not in findings`)
+  assert.ok(text.includes(splitLine(r.energySplit)))
+  const words = conclusion(SAMPLE, r).join(' ').split(/\s+/).length
+  assert.ok(words >= 150 && words <= 250, `conclusion has ${words} words`)
+})
+
+test('Scope 3 is split for display and never added to Scope 1 + 2', () => {
+  near(Object.values(r.scope3Split).reduce((a, b) => a + b, 0), r.scope3.value)
+  near(r.emissions.value, r.scope1.value + r.scope2.value)
+  assert.ok(r.scope3Rows.every((x) => x.estimate), 'sample factors are defaults, so every row is an estimate')
+  assert.deepEqual(Object.keys(r.scope3Split).sort(), ['Inbound freight', 'Other', 'Purchased materials'])
+})
+
+test('a month below 10 % of the line average is flagged as a likely typing mistake', () => {
+  assert.deepEqual(r.months.warnings, [])
+  const monthly = SAMPLE.monthly.map((m, i) => (i === 3 ? { ...m, l1: '12' } : m))
+  const w = compute({ ...SAMPLE, monthly }).months.warnings
+  assert.equal(w.length, 1)
+  assert.equal(w[0].month, SAMPLE.monthly[3].month)
+  assert.match(w[0].text, /below 10 %/)
 })
 
 test('power factor, savings and payback', () => {

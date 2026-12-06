@@ -11,14 +11,15 @@ export const num = (v) => {
 export const fmt = (v, dp = 2) => (v === null || v === undefined ? '' : v.toLocaleString('en-IN', { maximumFractionDigits: dp }))
 
 // `expr` names its inputs in braces; `inputs` maps each name to [value, unit].
-export function calc(label, expr, inputs, fn, unit, dp = 2) {
+// `notes` says where an input came from, e.g. { P: 'saleable output, step 1' }, and is shown beside the value.
+export function calc(label, expr, inputs, fn, unit, dp = 2, notes = {}) {
   const values = Object.fromEntries(Object.entries(inputs).map(([k, [v]]) => [k, num(v)]))
   const raw = Object.values(values).some((v) => v === null) ? null : fn(values)
   const value = Number.isFinite(raw) ? raw : null
   return {
     label, unit, dp, value,
     formula: expr.replace(/[{}]/g, ''),
-    substitution: expr.replace(/\{(.*?)\}/g, (_, k) => `${values[k] === null ? VERIFY : fmt(values[k], 4)}${inputs[k][1] ? ` ${inputs[k][1]}` : ''}`),
+    substitution: expr.replace(/\{(.*?)\}/g, (_, k) => `${values[k] === null ? VERIFY : fmt(values[k], 4)}${inputs[k][1] ? ` ${inputs[k][1]}` : ''}${notes[k] ? ` (${notes[k]})` : ''}`),
   }
 }
 
@@ -35,12 +36,26 @@ export const stats = (values) => {
   return { total: t, average: t / known.length, min: Math.min(...known), max: Math.max(...known), count: known.length }
 }
 
+// One plain line per step, e.g. "Electrical loading = 5.96 / 7.5 × 100 = 79.5 %", for the motor table and the report.
+export function motorWorked(m) {
+  const f = (c, dp = 1) => (c && c.value !== null ? fmt(c.value, dp) : VERIFY)
+  const lines = [`Electrical loading = ${m.active} / ${m.rated} × 100 = ${f(m.loading)} %`]
+  if (m.bee) {
+    lines.push(`Full-load input = ${m.rated} / ${fmt(num(m.efficiency) / 100, 2)} = ${f(m.fullLoad, 2)} kW`)
+    lines.push(`Motor load (BEE) = ${m.active} / ${f(m.fullLoad, 2)} × 100 = ${f(m.bee)} % → ${m.band}`)
+  } else lines.push(`Efficiency not given, so simple loading is used → ${m.remark}`)
+  return lines
+}
 export const loadingRemark = (pct) => (pct === null ? '' : pct < 70 ? 'Under Loading' : pct <= 85 ? 'Sufficient Loading' : 'Optimal or High Loading')
+
+// The gas source whose quantity comes from the monthly table. Its GCV converts SCM into energy.
+export const gasSource = (a) => a.sources.find((s) => s.category === 'gas' && s.unit === 'SCM' && (s.monthKey === 'gas' || !s.monthKey)) ?? a.sources.find((s) => s.monthKey === 'gas')
 
 function monthly(a) {
   const ef = GRID_EF[a.meta.fy]?.[0] ?? null
+  const gcv = gasSource(a)?.gcv ?? null
   const rows = a.monthly.map((m) => {
-    const gasMkcal = calc(`${m.month} gas energy`, '{Gas} × 0.252', { Gas: [m.gas, 'MMBTU'] }, (v) => v.Gas * 0.252, 'Million kcal', 3)
+    const gasMkcal = calc(`${m.month} gas energy`, '{Gas} × {GCV} / 1,000,000', { Gas: [m.gas, 'SCM'], GCV: [gcv, 'kcal/SCM'] }, (v) => (v.Gas * v.GCV) / 1e6, 'Million kcal', 3)
     const energy = calc(`${m.month} total energy`, '({kWh} × 860 / 1,000,000) + {GasE}', { kWh: [m.kwh, 'kWh'], GasE: [gasMkcal.value, 'Million kcal'] }, (v) => (v.kWh * 860) / 1e6 + v.GasE, 'Million kcal', 3)
     const co2 = calc(`${m.month} Scope 2`, '{kWh} × {EF} / 1000', { kWh: [m.kwh, 'kWh'], EF: [ef, 'kg CO2/kWh'] }, (v) => (v.kWh * v.EF) / 1000, 'tCO2', 2)
     return { ...m, gasMkcal, energy, co2 }
@@ -53,13 +68,20 @@ function monthly(a) {
   }
   // The specification defines the monthly average as total / 12; missing months are reported separately.
   for (const c of Object.values(columns)) c.average = c.total === null ? null : c.total / 12
-  return { rows, columns }
+  // A month far below the line's usual output is probably a typing slip (88 instead of 15,088). Warning only.
+  const warnings = []
+  a.meta.lines.forEach((line, i) => {
+    const known = rows.map((m) => ({ month: m.month, value: num(m[`l${i + 1}`]) })).filter((x) => x.value !== null)
+    const average = known.length ? known.reduce((t, x) => t + x.value, 0) / known.length : 0
+    for (const x of known) if (average > 0 && x.value < average * 0.1) warnings.push({ month: x.month, line, value: x.value, average, text: `${x.month}: ${line} output ${fmt(x.value, 0)} MT is below 10 % of the monthly average (${fmt(average, 0)} MT). Check for a typing mistake.` })
+  })
+  return { rows, columns, warnings }
 }
 
 function sources(a, months) {
   const [gridEf, gridSource] = GRID_EF[a.meta.fy] ?? [null, null]
   return a.sources.map((s) => {
-    const key = s.monthKey || (s.category === 'grid' ? 'kwh' : s.category === 'gas' && s.unit === 'MMBTU' ? 'gas' : '')
+    const key = s.monthKey || (s.category === 'grid' ? 'kwh' : s.category === 'gas' && s.unit === 'SCM' ? 'gas' : '')
     const auto = key ? months.columns[key] : null
     // A source linked to the monthly table takes its annual total from there unless a quantity is typed.
     const quantity = num(s.qty) ?? (auto && auto.count === 12 ? auto.total : null)
@@ -77,7 +99,8 @@ function sources(a, months) {
     // Fuel burnt for power generation or used as raw material is not process heat.
     const heat = electric || quantity === null ? null : Math.max(0, quantity - (num(s.qtyPower) ?? 0) - (num(s.qtyRaw) ?? 0))
     const heatMkcal = heat === null || num(s.gcv) === null ? null : (heat * num(s.gcv)) / 1e6
-    return { ...s, quantity, ef, efNote: s.category === 'grid' ? gridSource : s.efSource, scope, electric, heatMkcal, mkcal, toe, co2, cost }
+    const origin = num(s.qty) !== null ? 'Typed in energy sources table' : auto && auto.count === 12 ? `Sum of 12 months, monthly table (${key === 'kwh' ? 'electricity' : key} column)` : auto ? `Monthly table has only ${auto.count} of 12 months` : 'Not entered'
+    return { ...s, quantity, origin, ef, efNote: s.category === 'grid' ? `Grid factor set by financial year (${gridSource ?? 'no factor for this year'})` : s.efSource, scope, electric, heatMkcal, mkcal, toe, co2, cost }
   })
 }
 
@@ -86,7 +109,7 @@ export function encon(measure, a) {
   const elec = num(measure.elecKwh) ?? 0
   const thermal = num(measure.thermalQty) ?? 0
   const none = num(measure.elecKwh) === null && num(measure.thermalQty) === null
-  const uom = measure.thermalUom || fuel?.unit || 'MMBTU'
+  const uom = measure.thermalUom || fuel?.unit || 'SCM'
   const grid = a.sources.find((s) => s.category === 'grid')
   const elecRate = num(measure.elecRate) ?? num(grid?.rate)
   const thermalRate = num(measure.thermalRate) ?? num(fuel?.rate)
@@ -170,7 +193,7 @@ function power(a) {
 
 // Per-machine emissions, mass balance (MFA) and gate-to-gate LCA, before and after accepted measures.
 function machineDetail(m, a, accepted, gridEf, gasEf) {
-  const co2 = calc(`${m.name}: emissions`, '({kWh} × {EFe} + {Gas} × {EFg}) / 1000', { kWh: [m.kwh, 'kWh'], EFe: [gridEf, 'kg/kWh'], Gas: [m.gas, 'MMBTU'], EFg: [gasEf, 'kg/MMBTU'] }, (v) => (v.kWh * v.EFe + v.Gas * v.EFg) / 1000, 'tCO2e')
+  const co2 = calc(`${m.name}: emissions`, '({kWh} × {EFe} + {Gas} × {EFg}) / 1000', { kWh: [m.kwh, 'kWh'], EFe: [gridEf, 'kg/kWh'], Gas: [m.gas, 'SCM'], EFg: [gasEf, 'kg/SCM'] }, (v) => (v.kWh * v.EFe + v.Gas * v.EFg) / 1000, 'tCO2e')
   const hasMass = [m.mfaIn, m.mfaOut, m.mfaWaste].some((v) => num(v) !== null)
   let mfa = null
   if (hasMass) {
@@ -203,7 +226,7 @@ function previous(a, list) {
   const rate = (category) => list.find((s) => s.category === category)?.rate
   return (a.previous ?? []).map((p) => {
     const acted = num(p.actualElec) !== null || num(p.actualThermal) !== null
-    const achieved = acted ? calc(`${p.measure}: achieved saving`, '({kWh} × {Re} + {Gas} × {Rg}) / 100,000', { kWh: [num(p.actualElec) ?? 0, 'kWh'], Re: [rate('grid'), 'Rs/kWh'], Gas: [num(p.actualThermal) ?? 0, 'MMBTU'], Rg: [rate('gas'), 'Rs/MMBTU'] }, (v) => (v.kWh * v.Re + v.Gas * v.Rg) / 1e5, 'Rs Lakh/yr') : null
+    const achieved = acted ? calc(`${p.measure}: achieved saving`, '({kWh} × {Re} + {Gas} × {Rg}) / 100,000', { kWh: [num(p.actualElec) ?? 0, 'kWh'], Re: [rate('grid'), 'Rs/kWh'], Gas: [num(p.actualThermal) ?? 0, 'SCM'], Rg: [rate('gas'), 'Rs/SCM'] }, (v) => (v.kWh * v.Re + v.Gas * v.Rg) / 1e5, 'Rs Lakh/yr') : null
     const realisation = achieved && num(p.estSaving) ? calc(`${p.measure}: realisation`, '{A} / {E} × 100', { A: [achieved.value, 'Rs Lakh'], E: [p.estSaving, 'Rs Lakh'] }, (v) => (v.A / v.E) * 100, '%', 1) : null
     return { ...p, achieved, realisation }
   })
@@ -220,9 +243,9 @@ function reconcile(a, r) {
   const add = (k) => sum(a.machines.map((m) => num(m[k])))
   return [
     row('Electricity allocated to machines', 'Plant total', qty('grid'), 'Sum of machines', add('kwh'), 'kWh'),
-    row('Gas allocated to machines', 'Plant total', qty('gas'), 'Sum of machines', add('gas'), 'MMBTU'),
+    row('Gas allocated to machines', 'Plant total', qty('gas'), 'Sum of machines', add('gas'), 'SCM'),
     row('Monthly electricity against annual source', 'Annual source', qty('grid'), 'Sum of months', r.months.columns.kwh.total, 'kWh'),
-    row('Monthly gas against annual source', 'Annual source', qty('gas'), 'Sum of months', r.months.columns.gas.total, 'MMBTU'),
+    row('Monthly gas against annual source', 'Annual source', qty('gas'), 'Sum of months', r.months.columns.gas.total, 'SCM'),
     row('Line production (last line) against saleable output', 'Saleable output', num(a.company.output), `Sum of months, ${a.meta.lines[2]}`, r.months.columns.l3.total, 'MT'),
     row('Scope 1 + 2 against source emissions', 'Scope total', r.emissions.value, 'Sum of sources', sum(r.sources.filter((s) => s.category !== 'captive').map((s) => s.co2.value)), 'tCO2e'),
   ]
@@ -232,8 +255,8 @@ function reconcile(a, r) {
 function gaps(a, r) {
   const list = []
   if (r.oven.gap.value > 0) list.push(`${a.oven.name}: efficiency ${fmt(r.oven.efficiency.value, 1)} % is ${fmt(r.oven.gap.value, 1)} points below the benchmark.`)
-  const under = r.motors.filter((m) => m.remark === 'Under Loading')
-  if (under.length) list.push(`${under.length} motor(s) under 70 % loading: ${under.map((m) => m.name).join(', ')}.`)
+  const under = r.motors.filter((m) => m.band === 'Under Loading')
+  if (under.length) list.push(`${under.length} motor(s) under 70 % motor load: ${under.map((m) => m.name).join(', ')}.`)
   const power = r.reconciliation[0]
   if (power.percent !== null && Math.abs(power.percent) > 5) list.push(`${fmt(power.percent, 1)} % of plant electricity is not allocated to listed machines.`)
   if (num(a.power.pfOld) !== null && num(a.power.pfOld) < num(a.power.pfNew)) list.push(`Power factor ${a.power.pfOld} is below the target of ${a.power.pfNew}.`)
@@ -249,32 +272,44 @@ export function compute(a) {
   const counted = list.filter((s) => s.category !== 'captive')
   const mkcal = total('Total energy', counted.map((s) => s.mkcal), 'Million kcal')
   const toe = calc('Total energy in TOE', '{E} / 10', { E: [mkcal.value, 'Million kcal'] }, (v) => v.E / 10, 'TOE')
+  // Share of each energy source in the total, for the dashboard and the report.
+  const energySplit = mkcal.value ? counted.filter((s) => s.mkcal.value !== null && s.mkcal.value > 0).map((s) => ({ name: s.electric ? 'Electricity' : s.unit === 'SCM' ? 'Gas' : s.name.replace(/\s*\(.*\)$/, ''), mkcal: s.mkcal.value }))
+    .reduce((list, x) => { const hit = list.find((y) => y.name === x.name); if (hit) hit.mkcal += x.mkcal; else list.push({ ...x }); return list }, [])
+    .map((x) => ({ ...x, percent: (x.mkcal / mkcal.value) * 100 })).sort((x, y) => y.percent - x.percent) : []
   const scope1 = total('Scope 1', list.filter((s) => s.scope === 1).map((s) => s.co2), 'tCO2e')
   const scope2 = total('Scope 2 (location-based)', list.filter((s) => s.scope === 2).map((s) => s.co2), 'tCO2e')
   const emissions = calc('Scope 1 + Scope 2', '{S1} + {S2}', { S1: [scope1.value, 'tCO2e'], S2: [scope2.value, 'tCO2e'] }, (v) => v.S1 + v.S2, 'tCO2e')
   const scope3Rows = (a.scope3 ?? []).map((r) => ({
-    ...r, co2: calc(`${r.activity || r.category}: Scope 3`, '{Qty} × {EF} / 1000', { Qty: [r.quantity, r.unit], EF: [r.ef, `kg CO2e/${r.unit}`] }, (v) => (v.Qty * v.EF) / 1000, 'tCO2e'),
+    ...r, estimate: r.status !== 'Verified', co2: calc(`${r.activity || r.category}: Scope 3`, '{Qty} × {EF} / 1000', { Qty: [r.quantity, r.unit], EF: [r.ef, `kg CO2e/${r.unit}`] }, (v) => (v.Qty * v.EF) / 1000, 'tCO2e'),
   }))
   const scope3 = scope3Rows.length ? total('Scope 3', scope3Rows.map((r) => r.co2), 'tCO2e')
     : { label: 'Scope 3', unit: 'tCO2e', dp: 2, value: null, formula: 'No activity data entered', substitution: VERIFY, optional: true }
   const byCategory = {}
   for (const r of scope3Rows) if (r.co2.value !== null) byCategory[r.category] = (byCategory[r.category] ?? 0) + r.co2.value
+  // Scope 3 is an estimate shown on its own: purchased materials, inbound freight and everything else.
+  const scope3Group = (category) => (/^1 /.test(category) ? 'Purchased materials' : /^4 /.test(category) ? 'Inbound freight' : 'Other')
+  const scope3Split = {}
+  for (const row of scope3Rows) if (row.co2.value !== null) scope3Split[scope3Group(row.category)] = (scope3Split[scope3Group(row.category)] ?? 0) + row.co2.value
   const allScopes = calc('Total Scope 1 + 2 + 3', '{S12} + {S3}', { S12: [emissions.value, 'tCO2e'], S3: [scope3.value, 'tCO2e'] }, (v) => v.S12 + v.S3, 'tCO2e')
   if (!scope3Rows.length) allScopes.optional = true
   const cost = total('Total energy cost', counted.map((s) => s.cost), 'Rs Lakh')
   const output = [a.company.output, 'MT']
+  const PN = { P: 'saleable output, step 1' }
+  const gridSrc = list.find((x) => x.category === 'grid')
+  const kwhNote = gridSrc ? gridSrc.origin.toLowerCase() : ''
   const electricity = total('Total electricity', counted.filter((s) => s.electric).map((s) => ({ value: s.quantity })), 'kWh', 0)
   const sec = {
-    toe: calc('SEC', '{TOE} / {P}', { TOE: [toe.value, 'TOE'], P: output }, (v) => v.TOE / v.P, 'TOE/MT', 4),
-    electrical: calc('Electrical SEC', '{kWh} / {P}', { kWh: [electricity.value, 'kWh'], P: output }, (v) => v.kWh / v.P, 'kWh/MT'),
-    kcalKg: calc('Overall SEC', '{E} × 1,000,000 / ({P} × 1000)', { E: [mkcal.value, 'Million kcal'], P: output }, (v) => (v.E * 1e6) / (v.P * 1000), 'kcal/kg'),
-    thermal: calc('Thermal SEC (process heat only)', '{E} × 1,000,000 / ({P} × 1000)', { E: [sum(list.filter((s) => !s.electric).map((s) => s.heatMkcal)), 'Million kcal'], P: output }, (v) => (v.E * 1e6) / (v.P * 1000), 'kcal/kg'),
-    intensity: calc('Carbon intensity', '{CO2} / {P}', { CO2: [emissions.value, 'tCO2e'], P: output }, (v) => v.CO2 / v.P, 'tCO2e/MT', 4),
+    toe: calc('SEC', '{TOE} / {P}', { TOE: [toe.value, 'TOE'], P: output }, (v) => v.TOE / v.P, 'TOE/MT', 4, { TOE: 'total energy, energy sources', ...PN }),
+    electrical: calc('Electrical SEC', '{kWh} / {P}', { kWh: [electricity.value, 'kWh'], P: output }, (v) => v.kWh / v.P, 'kWh/MT', 2, { kWh: kwhNote, ...PN }),
+    kcalKg: calc('Overall SEC', '{E} × 1,000,000 / ({P} × 1000)', { E: [mkcal.value, 'Million kcal'], P: output }, (v) => (v.E * 1e6) / (v.P * 1000), 'kcal/kg', 2, { E: 'total energy, energy sources', ...PN }),
+    thermal: calc('Thermal SEC (process heat only)', '{E} × 1,000,000 / ({P} × 1000)', { E: [sum(list.filter((s) => !s.electric).map((s) => s.heatMkcal)), 'Million kcal'], P: output }, (v) => (v.E * 1e6) / (v.P * 1000), 'kcal/kg', 2, { E: 'process heat from fuels, energy sources', ...PN }),
+    intensity: calc('Carbon intensity', '{CO2} / {P}', { CO2: [emissions.value, 'tCO2e'], P: output }, (v) => v.CO2 / v.P, 'tCO2e/MT', 4, { CO2: 'Scope 1 + Scope 2', ...PN }),
   }
-  const utilisation = calc('Capacity utilisation', '{Actual} / {Rated} × 100', { Actual: [a.company.output, 'MT/yr'], Rated: [a.company.rated, 'MT/yr'] }, (v) => (v.Actual / v.Rated) * 100, '%', 1)
+  const utilisation = calc('Capacity utilisation', '{Actual} / {Rated} × 100', { Actual: [a.company.output, 'MT/yr'], Rated: [a.company.rated, 'MT/yr'] }, (v) => (v.Actual / v.Rated) * 100, '%', 1, { Actual: 'saleable output, step 1', Rated: 'rated capacity, step 1' })
   const baseline = calc('Change against baseline', '({Now} − {Base}) / {Base} × 100', { Now: [emissions.value, 'tCO2e'], Base: [a.company.baseline, 'tCO2e'] }, (v) => ((v.Now - v.Base) / v.Base) * 100, '%', 1)
 
-  const machineEnergy = a.machines.map((m) => calc(`${m.name}: energy`, '({kWh} × 860 + {Gas} × 252,000) / 1,000,000', { kWh: [m.kwh, 'kWh'], Gas: [m.gas, 'MMBTU'] }, (v) => (v.kWh * 860 + v.Gas * 252000) / 1e6, 'Million kcal'))
+  const gasGcv = gasSource(a)?.gcv ?? null
+  const machineEnergy = a.machines.map((m) => calc(`${m.name}: energy`, '({kWh} × 860 + {Gas} × {GCV}) / 1,000,000', { kWh: [m.kwh, 'kWh'], Gas: [m.gas, 'SCM'], GCV: [num(m.gas) === 0 ? 0 : gasGcv, 'kcal/SCM'] }, (v) => (v.kWh * 860 + v.Gas * v.GCV) / 1e6, 'Million kcal'))
   const machineTotal = total('Combined machine energy', machineEnergy, 'Million kcal')
   const top = Math.max(...machineEnergy.map((e) => e.value ?? -1))
   const machines = a.machines.map((m, i) => ({
@@ -293,13 +328,18 @@ export function compute(a) {
     return {
       name, production,
       electrical: calc(`${name}: electrical SEC`, '{kWh} / {P}', { kWh: [add('kwh'), 'kWh'], P: [production, 'MT'] }, (v) => v.kWh / v.P, 'kWh/MT'),
-      thermal: calc(`${name}: thermal SEC`, '{Gas} × 252,000 / ({P} × 1000)', { Gas: [add('gas'), 'MMBTU'], P: [production, 'MT'] }, (v) => (v.Gas * 252000) / (v.P * 1000), 'kcal/kg'),
+      thermal: calc(`${name}: thermal SEC`, '{Gas} × {GCV} / ({P} × 1000)', { Gas: [add('gas'), 'SCM'], GCV: [add('gas') === 0 ? 0 : gasGcv, 'kcal/SCM'], P: [production, 'MT'] }, (v) => (v.Gas * v.GCV) / (v.P * 1000), 'kcal/kg'),
     }
   })
   const motors = a.motors.map((m) => {
-    const loading = calc(`${m.name}: loading`, '{Active} / {Rated} × 100', { Active: [m.active, 'kW'], Rated: [m.rated, 'kW'] }, (v) => (v.Active / v.Rated) * 100, '%', 1)
-    const corrected = num(m.efficiency) === null ? null : calc(`${m.name}: efficiency-adjusted loading`, '{Active} / ({Rated} / ({Eff} / 100)) × 100', { Active: [m.active, 'kW'], Rated: [m.rated, 'kW'], Eff: [m.efficiency, '%'] }, (v) => (v.Active / (v.Rated / (v.Eff / 100))) * 100, '%', 1)
-    return { ...m, loading, corrected, remark: loadingRemark(loading.value) }
+    // Simple loading compares input kW with the nameplate, which is OUTPUT power, so it overstates the load.
+    const loading = calc(`${m.name}: electrical loading (simple)`, '{Active} / {Rated} × 100', { Active: [m.active, 'kW'], Rated: [m.rated, 'kW'] }, (v) => (v.Active / v.Rated) * 100, '%', 1)
+    const hasEff = num(m.efficiency) !== null
+    // BEE method: the power the motor draws at full load is rated kW / efficiency.
+    const fullLoad = hasEff ? calc(`${m.name}: full-load input power`, '{Rated} / ({Eff} / 100)', { Rated: [m.rated, 'kW'], Eff: [m.efficiency, '%'] }, (v) => v.Rated / (v.Eff / 100), 'kW', 2) : null
+    const bee = hasEff ? calc(`${m.name}: motor load (BEE method)`, '{Active} / {Full} × 100', { Active: [m.active, 'kW'], Full: [fullLoad.value, 'kW'] }, (v) => (v.Active / v.Full) * 100, '%', 1) : null
+    const band = loadingRemark((bee ?? loading).value)
+    return { ...m, loading, fullLoad, bee, band, remark: band && !hasEff ? `${band} (efficiency not given, simple loading used)` : band }
   })
 
   const perMT = (label, value, unit) => calc(`${label} per MT`, '{Q} / {P}', { Q: [value, unit], P: output }, (v) => v.Q / v.P, `${unit}/MT`, 3)
@@ -313,7 +353,7 @@ export function compute(a) {
 
   const baselineSec = calc('SEC change against baseline', '({Now} − {Base}) / {Base} × 100', { Now: [sec.toe.value, 'TOE/MT'], Base: [a.company.baselineSec, 'TOE/MT'] }, (v) => ((v.Now - v.Base) / v.Base) * 100, '%', 1)
   const result = {
-    months, sources: list, mkcal, toe, scope1, scope2, emissions, scope3, scope3Rows, byCategory, allScopes, cost, electricity, sec, utilisation, baseline, baselineSec,
+    months, sources: list, mkcal, toe, scope1, scope2, emissions, scope3, scope3Rows, scope3Split, energySplit, byCategory, allScopes, cost, electricity, sec, utilisation, baseline, baselineSec,
     machines: detail, machineTotal, lineSec, motors, oven: oven(a.oven), pm: maintenance(a), power: power(a), encon: measureList, lca,
     previous: previous(a, list),
   }

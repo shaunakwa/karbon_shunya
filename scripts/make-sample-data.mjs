@@ -15,10 +15,10 @@ const csv = (file, header, rows) =>
 const machines = [
   ['PKL-01', 'Pickling Line', 'Pickling', 'electricity', 't', 325000, 18.4, 0.89, '#157a52'],
   ['CRM-02', 'Cold Rolling Mill', 'Rolling', 'electricity', 't', 185000, 13.5, 0.93, '#6b5b95'],
-  ['FUR-03', 'CGL Annealing Furnace', 'Galvanizing', 'rlng', 't', 4750, 0.362, 0.83, '#b4472e'],
-  ['CCL-04', 'CCL Curing Oven', 'Colour coating', 'rlng', 't', 4000, 0.468, 0.86, '#c0851a'],
+  ['FUR-03', 'CGL Annealing Furnace', 'Galvanizing', 'rlng', 't', 119700, 9.122, 0.83, '#b4472e'],
+  ['CCL-04', 'CCL Curing Oven', 'Colour coating', 'rlng', 't', 100800, 11.794, 0.86, '#c0851a'],
   ['CMP-05', 'Air Compressor Station', 'Utility', 'electricity', 'm3', 237000, 0.096, 0.8, '#2f7f9e'],
-  ['BLR-06', 'Process Steam Boiler', 'Utility', 'rlng', 't steam', 208, 2.14, 0.89, '#7a5cb4'],
+  ['BLR-06', 'Process Steam Boiler', 'Utility', 'rlng', 't steam', 5242, 53.928, 0.89, '#7a5cb4'],
   ['CWP-07', 'Cooling Water Pumps', 'Utility', 'electricity', 'm3', 145000, 0.225, 0.9, '#0f9e6e'],
 ].map(([asset_id, name, type, activity_type, output_unit, monthly, benchmark, achieved, color]) =>
   ({ asset_id, name, type, activity_type, output_unit, benchmark_per_unit: round(benchmark, 3), color, monthly, achieved }))
@@ -43,7 +43,7 @@ function nextJob(asset, output) {
 const note = 'Standard Default - Auditor to Verify with Site/Supplier Data'
 const factors = [
   { activity_type: 'electricity', label: 'Purchased electricity', unit: 'kWh', scope: 2, kgco2e_per_unit: 0.675, version: 'CEA-v22.0', status: 'secondary', source: 'CEA CO2 Baseline Database v22.0 (FY 2025-26; verify against the official workbook)' },
-  { activity_type: 'rlng', label: 'RLNG', unit: 'MMBTU', scope: 1, kgco2e_per_unit: 53.06, version: 'EPA-HHV', status: 'secondary', source: 'US EPA GHG Emission Factors Hub (HHV basis; verify)' },
+  { activity_type: 'rlng', label: 'RLNG', unit: 'SCM', scope: 1, kgco2e_per_unit: 2.106, version: 'EPA-HHV', status: 'secondary', source: 'US EPA GHG Emission Factors Hub (HHV basis), per SCM at 10,000 kcal/SCM; verify' },
   { activity_type: 'diesel', label: 'Diesel', unit: 'L', scope: 1, kgco2e_per_unit: 2.66155, version: 'DESNZ-2026', status: 'secondary', source: 'UK DESNZ 100% mineral diesel (via third-party table; check workbook)' },
   { activity_type: 'lpg', label: 'LPG', unit: 'kg', scope: 1, kgco2e_per_unit: 2.93936, version: 'DESNZ-2026', status: 'secondary', source: 'UK DESNZ LPG (via third-party table; check workbook)' },
   { activity_type: 'steel', label: 'Hot-rolled coil', unit: 'kg', scope: 3, kgco2e_per_unit: 2.3, version: 'default-1', status: 'placeholder', source: note },

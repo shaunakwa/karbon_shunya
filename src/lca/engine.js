@@ -86,7 +86,7 @@ export function computeBatch(wo, lm, rows, options = {}) {
     const total = siblings.reduce((a, w) => a + weight(w, key), 0)
     return total ? weight(wo, key) / total : 1 / siblings.length
   }
-  // Overhead is shared by machine-hours unless the caller picks another key (XYZ uses output mass).
+  // Overhead is shared by machine-hours unless the caller picks another key (the XYZ sample uses output mass).
   const allocation = options.allocation ?? 'machine_hours'
   // Economic value is only cross-checked when every product has a price.
   const keys = KEYS.filter((k) => k !== 'economic' || Number.isFinite(wo.product.unit_price_inr))
@@ -218,7 +218,7 @@ export function buildChain(result, lm, { edits = {}, autoChain = true, boundary 
 }
 
 // Improvement options for the batch. Percentages, prices and investments are default assumptions to verify.
-export const RATES = { electricity: 8.2, rlng: 1150, coilLoss: 25000 } // Rs per kWh, per MMBTU, net Rs lost per tonne scrapped
+export const RATES = { electricity: 8.2, rlng: 45.63, coilLoss: 25000 } // Rs per kWh, per SCM, net Rs lost per tonne scrapped
 export function fixes(result, chain, lm, annualUnits) {
   const factor = (id) => lm.factor[id].kgco2e_per_unit
   const lines = chain.stages.filter((s) => s.id !== 'intake' && s.id !== 'dispatch')
@@ -238,7 +238,7 @@ export function fixes(result, chain, lm, annualUnits) {
     add('scrap', `Cut scrap at ${worst.name} by 25 %`, `${worst.scrap.toFixed(0)} t scrapped in the batch`, 25, t, 't', t * 1000 * factor('steel'), RATES.coilLoss, 45)
   }
   const gas = lines.reduce((a, s) => a + s.gas, 0)
-  add('heat', 'Waste heat recovery on furnace and curing ovens', `${gas.toFixed(0)} MMBTU of gas used by line furnaces`, 8, gas * 0.08, 'MMBTU', gas * 0.08 * factor('rlng'), RATES.rlng, 38)
+  add('heat', 'Waste heat recovery on furnace and curing ovens', `${gas.toFixed(0)} SCM of gas used by line furnaces`, 8, gas * 0.08, 'SCM', gas * 0.08 * factor('rlng'), RATES.rlng, 38)
   const air = poolShare('CMP-05')
   add('air', 'Repair compressed air leaks and lower pressure', `${air.toFixed(0)} kWh of compressor power allocated`, 15, air * 0.15, 'kWh', air * 0.15 * factor('electricity'), RATES.electricity, 4.5)
   const pumps = poolShare('CWP-07')

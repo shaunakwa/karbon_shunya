@@ -40,7 +40,7 @@ createRoot(document.getElementById('root')).render(
           <div className="panel dark">
             <div>
               <p className="note">Net carbon footprint</p>
-              <p className="big">38,662.0 <small>tCO₂e</small></p>
+              <p className="big">38,662.1 <small>tCO₂e</small></p>
               <dl className="scopes">
                 <div><dt><i style={{ background: 'var(--rust)' }}></i>Scope 1</dt><dd>461.5</dd></div>
                 <div><dt><i style={{ background: 'var(--amber)' }}></i>Scope 2</dt><dd>575.5</dd></div>

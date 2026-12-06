@@ -1,8 +1,8 @@
 asset_id,name,type,activity_type,output_unit,benchmark_per_unit,color
 PKL-01,Pickling Line,Pickling,electricity,t,18.4,#157a52
 CRM-02,Cold Rolling Mill,Rolling,electricity,t,13.5,#6b5b95
-FUR-03,CGL Annealing Furnace,Galvanizing,rlng,t,0.362,#b4472e
-CCL-04,CCL Curing Oven,Colour coating,rlng,t,0.468,#c0851a
+FUR-03,CGL Annealing Furnace,Galvanizing,rlng,t,9.122,#b4472e
+CCL-04,CCL Curing Oven,Colour coating,rlng,t,11.794,#c0851a
 CMP-05,Air Compressor Station,Utility,electricity,m3,0.096,#2f7f9e
-BLR-06,Process Steam Boiler,Utility,rlng,t steam,2.14,#7a5cb4
+BLR-06,Process Steam Boiler,Utility,rlng,t steam,53.928,#7a5cb4
 CWP-07,Cooling Water Pumps,Utility,electricity,m3,0.225,#0f9e6e

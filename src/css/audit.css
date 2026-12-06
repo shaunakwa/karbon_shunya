@@ -57,6 +57,11 @@ table.grid td:last-child{text-align:left}
 .sec ol,.sec ul{padding-left:20px}
 .sec .calcs ul{padding-left:0}
 .cover h1{font-size:30px}
+.toc{padding-left:22px;display:grid;gap:4px}
+.toc a{color:var(--ink);text-decoration:none}
+.toc a:hover{text-decoration:underline}
+.calc-ref{font-size:12px;color:var(--muted)}
+.findings li{margin-bottom:4px}
 .watermark{padding:10px 14px;border:2px dashed var(--rust);color:var(--rust);font-weight:700;text-align:center}
 .prose{padding:10px 14px;border-left:3px solid var(--teal);background:#f5f9fb}
 .prose p{white-space:pre-line}
@@ -95,7 +100,10 @@ table.grid.wide th,table.grid.wide td{padding:3px 4px;overflow-wrap:anywhere}
   .report{display:block;width:272mm;max-width:none;border:0;padding:0}
   .sec{display:block;margin-bottom:18px}
   .sec>*{margin-bottom:8px}
-  .cover,.form{break-before:page}
+  .cover,.form,.chapter{break-before:page}
+  thead{display:table-header-group}
+  thead tr,thead th{break-inside:avoid;page-break-inside:avoid}
+  .calc-ref{break-inside:avoid}
   .cover{break-before:auto;break-after:page}
   .scroll{overflow:visible}
   tr,.sheet h3,.sheet h4{break-inside:avoid}

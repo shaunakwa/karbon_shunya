@@ -1,6 +1,6 @@
 activity_type,label,unit,scope,kgco2e_per_unit,version,status,source
 electricity,Purchased electricity,kWh,2,0.675,CEA-v22.0,secondary,"CEA CO2 Baseline Database v22.0 (FY 2025-26; verify against the official workbook)"
-rlng,RLNG,MMBTU,1,53.06,EPA-HHV,secondary,"US EPA GHG Emission Factors Hub (HHV basis; verify)"
+rlng,RLNG,SCM,1,2.106,EPA-HHV,secondary,"US EPA GHG Emission Factors Hub (HHV basis), per SCM at 10,000 kcal/SCM; verify"
 diesel,Diesel,L,1,2.66155,DESNZ-2026,secondary,"UK DESNZ 100% mineral diesel (via third-party table; check workbook)"
 lpg,LPG,kg,1,2.93936,DESNZ-2026,secondary,"UK DESNZ LPG (via third-party table; check workbook)"
 steel,Hot-rolled coil,kg,3,2.3,default-1,placeholder,"Standard Default - Auditor to Verify with Site/Supplier Data"

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { auditCsv, buildChain, computeBatch, fingerprint, fixes } from '../lca/engine.js'
 import { GRID_EF, VERIFY, fmt, num } from '../audit/calc.js'
-import { Calcs } from '../audit/parts.jsx'
+import { Calcs, Table } from '../audit/parts.jsx'
 import { XYZ_LCA_NOTE, xyzData } from '../lca/xyz.js'
 import { Rows, col, n } from '../audit/ManualInput.jsx'
 import { RETURN_USES, SECOND_LIFE_CONDITIONS, SECOND_LIFE_STATUS, engineReturns, returnedAll, secondLifeAll } from '../lca/circularity.js'
@@ -13,7 +13,7 @@ const co2 = (x) => (x >= 10000 ? `${n1(x / 1000)} tCO₂e` : `${kg(x)} kgCO₂e`
 const STAGES = [['Materials', 'materials', '#2f7f9e'], ['Process energy', 'process', '#157a52'], ['Facility overhead', 'overhead', '#c0851a']] // overhead is its own line, never inside a stage
 const SLICES = ['#2f7f9e', '#157a52', '#6b5b95', '#b4472e', '#c0851a', '#8a958f']
 const KEY_LABEL = { machine_hours: 'Machine-hours', mass: 'Output mass', economic: 'Economic value' }
-const EDITOR = [['input', 'Input material (t)'], ['output', 'Good output (t)'], ['scrap', 'Scrap / loss (t)'], ['kwh', 'Electricity (kWh)'], ['gas', 'Fuel / gas (MMBTU)'], ['water', 'Water (m³)']]
+const EDITOR = [['input', 'Input material (t)'], ['output', 'Good output (t)'], ['scrap', 'Scrap / loss (t)'], ['kwh', 'Electricity (kWh)'], ['gas', 'Gas (SCM)'], ['water', 'Water (m³)']]
 const BOUNDARY = { cradle: 'Cradle-to-gate', gate: 'Gate-to-gate' }
 
 function download(name, text) {
@@ -23,7 +23,7 @@ function download(name, text) {
   URL.revokeObjectURL(url)
 }
 
-const chainCsv = (chain) => ['', `LIVE CHAIN (${BOUNDARY[chain.boundary]})`, 'stage,input_t,good_t,scrap_t,kwh,gas_mmbtu,water_m3,kgco2e',
+const chainCsv = (chain) => ['', `LIVE CHAIN (${BOUNDARY[chain.boundary]})`, 'stage,input_t,good_t,scrap_t,kwh,gas_scm,water_m3,kgco2e',
   ...chain.stages.map((s) => [`"${s.name}"`, ...[s.input, s.output, s.scrap, s.kwh, s.gas, s.water, s.kgco2e].map((v) => v.toFixed(2))].join(',')),
   `TOTAL,,,,,,,${chain.total.toFixed(2)}`].join('\n') + '\n'
 
@@ -96,6 +96,26 @@ export default function Lca({ data, lca: ledger, role, audit, update }) {
 }
 
 // A batch is "in" when its stages plus facility overhead equal the ledger total.
+// Scope 3 (purchased materials, inbound freight, other) shown on its own: plant Scope 1 + 2 first, then the value-chain estimate.
+function Scope3Parts({ result, lca }) {
+  const s3 = result.parts.filter((p) => p.scope === 3)
+  const group = (p) => (p.factor_id === 'freight_road' || p.factor_id === 'return_transport' ? 'Inbound freight' : p.stage === 'Materials' ? 'Purchased materials' : 'Other')
+  const totals = {}
+  for (const p of s3) totals[group(p)] = (totals[group(p)] ?? 0) + p.kgco2e
+  const s12 = result.scope1 + result.scope2
+  return (
+    <section className="card stack scope3-box" data-testid="scope3-lca">
+      <h2>Scope 3 (estimate, value chain) <span className="tag-dummy">DUMMY / estimate</span></h2>
+      <p className="muted">Scope 1 + Scope 2 for this batch: {n1(s12 / 1000)} tCO₂e (plant). Scope 3 is shown separately below and is not added into that figure. Factors are placeholders until verified.</p>
+      {s3.length === 0 ? <p className="muted">No Scope 3 contribution in this batch.</p> : (
+        <Table head={['Part', 'Item', 'Quantity', 'Factor', 'Factor source', 'kgCO₂e']}
+          rows={[...s3.map((p) => [group(p), p.label, `${n0(p.quantity)} ${p.unit}`, p.factor_id && lca.factor[p.factor_id] ? `${lca.factor[p.factor_id].kgco2e_per_unit} ${lca.factor[p.factor_id].unit ? 'kgCO₂e/' + lca.factor[p.factor_id].unit : ''}` : 'entered', lca.factor[p.factor_id]?.source || p.factor_version || 'entered', Math.round(p.kgco2e)]),
+            ...Object.entries(totals).map(([k, v]) => [`Total: ${k}`, '', '', '', '', Math.round(v)])]} />
+      )}
+    </section>
+  )
+}
+
 const ledgerGap = (chain, result) => Math.abs(chain.total - result.total)
 
 function ProductTab({ lca, result, chain, entry, boundary, setBoundary, batches, returns, open }) {
@@ -110,16 +130,16 @@ function ProductTab({ lca, result, chain, entry, boundary, setBoundary, batches,
               {Object.entries(BOUNDARY).map(([key, label]) => <button key={key} type="button" aria-pressed={boundary === key} onClick={() => setBoundary(key)}>{label}</button>)}
             </div>
           </div>
+          <p className="muted">Footprints are in kgCO₂e per unit{hasReturns ? '; the two columns show each batch with and without returned material' : ''}.</p>
           <div className="scroll"><table className="queue batches">
-            <thead><tr>{['Batch', 'Month', 'Units', 'kgCO₂e per unit', ...(hasReturns ? ['Without returns'] : []), 'Mass balance', 'DQR', 'CBAM'].map((h) => <th key={h} scope="col">{h}</th>)}</tr></thead>
+            <thead><tr>{['Batch', 'Units', hasReturns ? 'With returns' : 'kgCO₂e / unit', ...(hasReturns ? ['Without returns'] : []), 'Balance', 'DQR', 'CBAM'].map((h) => <th key={h} scope="col">{h}</th>)}</tr></thead>
             <tbody>
               {batches.map(({ result: b, without, base }) => (
                 <tr key={b.wo.wo_id} aria-selected={b === result} onClick={() => open(b.wo.wo_id)} tabIndex={0}
                   onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), open(b.wo.wo_id))}>
-                  <th scope="row">{b.wo.product.name}<small>{b.wo.wo_id} · CN {b.wo.product.cn_code}</small></th>
-                  <td>{month(b.wo.month)}</td>
+                  <th scope="row">{b.wo.product.name}<small>{month(b.wo.month)} · CN {b.wo.product.cn_code}</small></th>
                   <td>{n0(b.wo.good_units)}</td>
-                  <td><b>{n0(b.perUnit)}</b>{without && <small>with returns</small>}</td>
+                  <td><b>{n0(b.perUnit)}</b></td>
                   {hasReturns && <td>{without ? n0(without.perUnit) : ''}</td>}
                   <td>{base.balanced ? <span className="cov yes">balanced</span> : <span className="cov no">not balanced</span>}</td>
                   <td><span className={`dqr d${b.rating}`}>{b.rating}</span></td>
@@ -193,7 +213,7 @@ function FlowTab({ lca, result, chain, entry, own, boundary, role, setWork, auto
             })}
           </div>
           <p className="muted">Stage footprint {co2(stage.kgco2e)} = materials {co2(stage.materials)} + process energy {co2(stage.process)}.
-            Process energy = {n0(stage.kwh)} kWh × {lca.factor.electricity.kgco2e_per_unit} + {n0(stage.gas)} MMBTU × {lca.factor.rlng.kgco2e_per_unit}. Unaccounted mass = input − good output − scrap = {n1(Math.abs(stage.unaccounted) < 0.05 ? 0 : stage.unaccounted)} t.</p>
+            Process energy = {n0(stage.kwh)} kWh × {lca.factor.electricity.kgco2e_per_unit} + {n0(stage.gas)} SCM × {lca.factor.rlng.kgco2e_per_unit}. Unaccounted mass = input − good output − scrap = {n1(Math.abs(stage.unaccounted) < 0.05 ? 0 : stage.unaccounted)} t.</p>
         </div>
       </section>
 
@@ -202,6 +222,8 @@ function FlowTab({ lca, result, chain, entry, own, boundary, role, setWork, auto
         <div className="card stat"><p className="muted">Batch total (stages + overhead)</p><p className="value">{n1(chain.total / 1000)} <small>tCO₂e</small></p><p className="muted">{n0(units)} units · {n0(chain.finished)} t good · {n0(chain.scrap)} t scrap</p></div>
         {without && <div className="card stat" data-testid="with-without"><p className="muted">With returns / without returns</p><p className="value">{kg(chain.perUnit)} <small>vs {kg(without.perUnit)} kgCO₂e/unit</small></p><p className="muted">Returned material cuts {kg(without.perUnit - chain.perUnit)} kgCO₂e per unit</p></div>}
       </div>
+
+      <Scope3Parts result={result} lca={lca} />
 
       <section className="card stack">
         <div className="lca-head"><h2>Material input against finished product and scrap</h2><span className={`cov ${chain.balanced && Math.abs(balanceGap) < 0.5 ? 'yes' : 'no'}`} data-testid="balance">{chain.balanced && Math.abs(balanceGap) < 0.5 ? 'Mass balanced' : `Warning: mass not balanced (${n1(Math.abs(balanceGap) > 0.5 ? balanceGap : chain.unaccounted)} t)`}</span></div>

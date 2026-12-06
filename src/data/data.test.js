@@ -104,7 +104,7 @@ test('breakdowns add up to the summary', () => {
     assert.ok(Math.abs(machineTotal - sum(s.machines.map((m) => m.t))) < 1e-6)
     assert.ok(b.production.length > 0 && b.production.length <= 12)
   }
-  assert.equal(breakdown(model.readings, model, { ...emptyFilters, machine: 'BLR-06' }).energyUnit, 'MMBTU')
+  assert.equal(breakdown(model.readings, model, { ...emptyFilters, machine: 'BLR-06' }).energyUnit, 'SCM')
 })
 
 test('period ranges', () => {

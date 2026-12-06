@@ -1,5 +1,5 @@
 // Report diagrams drawn as inline SVG so they print sharply. Figures with no data stay blank.
-import { VERIFY, fmt, num } from './calc.js'
+import { VERIFY, fmt, gasSource, num } from './calc.js'
 
 const mt = (v) => (v === null ? VERIFY : `${fmt(v, 0)} MT`)
 
@@ -60,7 +60,7 @@ export function ProductFlow({ audit, result }) {
   const energy = (machines) => {
     if (!machines.length) return ''
     const total = (k) => machines.reduce((s, m) => s + (num(m[k]) ?? 0), 0)
-    return `${fmt(total('kwh') / 1000, 0)} MWh · ${fmt(total('gas'), 0)} MMBTU`
+    return `${fmt(total('kwh') / 1000, 0)} MWh · ${fmt(total('gas'), 0)} SCM`
   }
   const utility = audit.machines.filter((m) => !main.some((p) => onLine(p.name, m.line)))
   const auxW = w / Math.max(aux.length, 1)
@@ -93,7 +93,7 @@ export function ProductFlow({ audit, result }) {
 // Energy entering one machine and, where a heat balance exists, where it goes.
 export function EnergyLossFlow({ machine, audit, result }) {
   const elec = num(machine.kwh) === null ? null : (num(machine.kwh) * 860) / 1e6
-  const gas = num(machine.gas) === null ? null : num(machine.gas) * 0.252
+  const gas = num(machine.gas) === null ? null : (num(machine.gas) * (num(gasSource(audit)?.gcv) ?? NaN)) / 1e6
   const mk = (v) => (v === null ? VERIFY : `${fmt(v, 0)} Million kcal`)
   const eff = audit.oven.name === machine.name ? result.oven.efficiency.value : null
   const useful = eff === null || gas === null ? null : (gas * eff) / 100
