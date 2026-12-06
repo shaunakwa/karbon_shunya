@@ -230,3 +230,8 @@ button.link{border:0;background:none;text-decoration:underline;cursor:pointer}
 .fixes small{display:block;color:var(--muted);overflow-wrap:anywhere}
 .flow-head h2{font-size:17px}
 @media(max-width:820px){.fixes li{grid-template-columns:repeat(3,minmax(0,1fr))}.fixes li>div,.fixes li>button{grid-column:1/-1}}
+.tabs{margin:2px 0 12px}
+.tabs button[aria-selected=true]{background:var(--ink);color:#fff}
+.overhead{border:1.5px dashed var(--line);border-radius:8px;padding:10px 14px;margin-top:10px}
+.overhead h3{margin:0 0 4px;font:700 13px var(--sans)}
+.overhead p{margin:2px 0}

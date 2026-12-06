@@ -4,6 +4,7 @@ import { energyCharts } from './AuditDashboard.jsx'
 import { Calcs, Flag, Table, bars, currentChart, lines } from './parts.jsx'
 import { DiagnosticFlow, EnergyLossFlow, LcaBoundary, MassFlow, ProductFlow, Roadmap, balance } from './diagrams.jsx'
 import { SAMPLE_NOTICE } from './sample.js'
+import { returnedAll, secondLifeAll } from '../lca/circularity.js'
 import { STATIC } from './api.js'
 
 const NA = '–' // a cell that is empty by design, unlike missing data
@@ -57,6 +58,8 @@ export default function Report({ audit, result: r, role, ai, action, update, flu
   const draft = audit.ai
   const e = r.encon
   const c = energyCharts(audit, r)
+  const second = secondLifeAll(audit.secondLife, audit.meta.fy)
+  const back = returnedAll(audit.returns)
   const m = audit.meta
   const names = m.lines
   const issued = Boolean(audit.approval) && r.missing.length === 0
@@ -247,7 +250,7 @@ export default function Report({ audit, result: r, role, ai, action, update, flu
         <Calcs items={r.machines.filter((x) => x.mfa).flatMap((x) => [x.mfa.unaccounted, x.mfa.closure])} />
         {r.machines.filter((x) => x.mfa).map((x, i) => <Figure key={i} title={`Material flow: ${x.name}`} spec="Mass flow diagram, MT per year"><MassFlow machine={x} /></Figure>)}
         <Prose text={draft?.mfaInterpretation} />
-        <h3>7.3 Life cycle assessment: goal, scope and boundary</h3>
+        <h3>7.3 Plant-level carbon intensity (gate-to-gate): goal, scope and boundary</h3>
         <Input title="LCA definition" head={['Element', 'Definition']} rows={[['Goal', audit.lca.goal], ['Scope', audit.lca.scope], ['System boundary', audit.lca.boundary], ['Functional unit', audit.lca.unit]]} />
         <Figure title="LCA system boundary" spec="Boundary diagram; dashed rectangle is the gate-to-gate boundary"><LcaBoundary audit={audit} result={r} /></Figure>
         <Analysis title="life cycle inventory per functional unit" head={['Input', 'Per MT finished product', 'Unit']} rows={r.lca.inventory.map((x) => [x.label, rv(x), x.unit])} />
@@ -261,6 +264,13 @@ export default function Report({ audit, result: r, role, ai, action, update, flu
         <h3>7.5 Life cycle stage and 9R circular economy assessment</h3>
         <Analysis title="machine life cycle and 9R" head={['Machine', 'Life cycle stage', '9R strategy chosen', 'AI recommendation: life extension, refurbishment, circularity']} rows={r.machines.map((x) => [x.name, x.lifeStage || VERIFY, x.nineR || VERIFY, remarks(x.name)?.circularity || VERIFY])} />
         <Table caption="Reference: 9R strategies" head={['Strategy', 'Meaning']} rows={NINE_R_MEANING} />
+        <h3>7.6 Machine second life</h3>
+        <Input title="machines being replaced, under-used or spare" head={['Machine', 'Condition', 'Status', 'Rated kW', 'Load %', 'Hours/yr', 'Old eff. %', 'New eff. %', 'Embodied kg CO2e', 'Embodied source']} rows={audit.secondLife.map((x) => [x.name, x.condition, x.status, x.rated, x.load, x.hours, x.oldEff, x.newEff, x.embodied, x.embodiedSource || VERIFY])} />
+        <Analysis title="reuse, resell or recycle decision" head={['Machine', 'Recommendation', 'Rule used', 'Extra kWh/yr', 'Extra tCO2e/yr', 'Carbon avoided (tCO2e)', 'Break-even hours/yr']} rows={[...second.list.map((x) => [x.row.name, x.recommendation || VERIFY, x.rule || NA, rv(x.extraKwh), rv(x.extraCo2), rv(x.avoided), rv(x.breakEven)]), ['Total', '', '', r2(second.extraKwh, 1), r2(second.extraCo2, 3), r2(second.avoided, 3), '']]} />
+        <Calcs items={second.list.flatMap((x) => [x.outputKw, x.extraKwh, x.extraCo2, x.breakEven, x.avoided])} />
+        <h3>7.7 Returned material and recycled content</h3>
+        <Analysis title="returned material by material" head={['Material', 'Total input (t)', 'Returned (t)', 'Returned from', 'How used', 'Evidence', 'Virgin (t)', 'Emissions (tCO2e)', 'All-virgin (tCO2e)', 'Avoided (tCO2e)', 'Recycled content (%)', 'Status']} rows={back.map((x) => [x.row.material, x.row.total, x.row.returned, x.row.from, x.row.use, x.row.evidence || VERIFY, rv(x.virgin), rv(x.emissions), rv(x.allVirgin), rv(x.avoided), rv(x.content), x.note || 'Counted'])} />
+        <Calcs items={back.filter((x) => x.counts).flatMap((x) => [x.virgin, x.emissions, x.allVirgin, x.avoided, x.content])} />
       </Section>
 
       <Section n="8" title="Machine-wise and Line-wise Performance">

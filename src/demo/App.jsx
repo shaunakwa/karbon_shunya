@@ -147,7 +147,7 @@ export default function App() {
             : current === 'approvals'
             ? <Approvals data={data} model={model} resolve={resolve} />
             : current === 'lca'
-            ? (lca && !lca.error ? <Lca data={data} lca={lca} role={role} /> : <p className="loading" role="status">Loading product data…</p>)
+            ? (lca && !lca.error ? <Lca data={data} lca={lca} role={role} audit={shared.audit} update={shared.update} /> : <p className="loading" role="status">Loading product data…</p>)
             : View
             ? <View data={data} model={model} filters={filters} />
             : null}
