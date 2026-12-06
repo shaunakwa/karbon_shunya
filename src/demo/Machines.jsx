@@ -16,7 +16,7 @@ export default function Machines({ data, model, filters }) {
   }, [data, model, filters])
   return (
     <>
-      <p className="note"><b>Synthetic sample data</b> · {day(s.range.from)} to {day(s.range.to)} · the black tick marks the benchmark (100%)</p>
+      <p className="note"><b>Illustrative sample data</b> · {day(s.range.from)} to {day(s.range.to)} · the black tick marks the benchmark (100%)</p>
       <div className="two">
         {s.machines.map((m) => {
           const unit = model.factors.find((f) => f.activity_type === m.activity_type).unit

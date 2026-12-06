@@ -28,7 +28,22 @@ table.entry input.num{min-width:100px;text-align:right}
 .calcs ul{list-style:none;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:8px}
 .calc{display:grid;gap:2px;padding:10px 12px;border:1px solid var(--line);border-radius:9px;font-size:11.5px;overflow-wrap:anywhere;break-inside:avoid}
 .calc b{font-size:12.5px}
-.dummy{background:#fff0c2;color:#7a4d00;font-weight:700;padding:0 4px;border-radius:4px}
+.flag{color:#7a4d00;background:#fff6d6;font-size:10px;font-weight:700;font-style:normal;padding:0 4px;border-radius:4px;justify-self:start}
+.metrics{position:sticky;top:var(--stick,57px);z-index:1;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;padding:8px 0;background:var(--paper)}
+.metric{display:grid;gap:1px;min-width:0;padding:7px 10px;border:1.5px solid var(--line);border-radius:10px;background:var(--surface)}
+.metric small{font-size:11px;color:var(--muted)}
+.metric b{font:600 16px var(--disp);overflow-wrap:anywhere}
+.metric b span{font:500 11px var(--sans);color:var(--muted)}
+.metric em{font-size:11px;font-style:normal;color:var(--emerald-d)}
+.metric em.flag{color:#7a4d00}
+.metric.pulse{animation:pulse 1.4s ease-out}
+.metric.pulse em:not(.flag){justify-self:start;padding:0 6px;border-radius:10px;background:var(--signal);color:var(--ink);font-weight:700}
+@keyframes pulse{0%{border-color:var(--signal);box-shadow:0 0 0 4px rgba(47,191,120,.45);background:#e3f8ec}100%{box-shadow:0 0 0 0 rgba(47,191,120,0)}}
+@media(max-width:820px){.metrics{position:static;grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(prefers-reduced-motion:reduce){.metric.pulse{animation:none;border-color:var(--emerald)}}
+table.entry td.computed{font-weight:600;font-size:13px}
+.chip{display:inline-block;padding:2px 9px;border-radius:20px;font-size:11.5px;font-weight:700}
+.chip.under{background:#f6e2db;color:#8f3421}.chip.sufficient{background:#e7f3ec;color:var(--emerald-d)}.chip.optimal{background:#f6ecd4;color:#8a5e0e}
 table.grid th,table.grid td{padding:6px 8px;border:1px solid var(--line);text-align:left;width:auto;white-space:normal;vertical-align:top;overflow-wrap:break-word}
 table.grid thead th{background:#eef4f0;font-weight:600}
 table.grid caption{text-align:left;font-weight:600;padding-bottom:4px}
@@ -53,13 +68,25 @@ table.grid td:last-child{text-align:left}
 .pfd text{text-anchor:middle;font:11px var(--sans);fill:var(--text)}
 .pfd text.name{font-weight:700}
 .pfd path{stroke:var(--ink);stroke-width:1.5;fill:none}
-.pfd path.energy{stroke:var(--amber);stroke-dasharray:4 3}
+.pfd rect.aux{fill:#f3f6f4;stroke:#8a958f}
+.pfd rect.out{fill:#fff;stroke:#8a958f;stroke-dasharray:4 3}
+.pfd rect.loss{fill:#fbeee9;stroke:var(--rust)}
+.pfd rect.decision{fill:#f6ecd4;stroke:var(--amber)}
+.pfd rect.boundary{fill:none;stroke:var(--ink);stroke-dasharray:7 4}
+.pfd .energy path{stroke:var(--amber)}
+.pfd .waste path{stroke:var(--rust)}
+.pfd .energy path:first-child{stroke-dasharray:4 3}
+.sample-mark{padding:6px 12px;border:1.5px solid var(--amber);border-radius:8px;background:#fff9e8;color:#7a4d00;font-size:12px;font-weight:700;text-align:center}
+.sec table.wide{font-size:9.5px;table-layout:fixed}
+table.grid.wide th,table.grid.wide td{padding:3px 4px;overflow-wrap:anywhere}
+.print-mark{display:none}
 .sign{display:grid;gap:22px;margin-top:20px}
 .suggest{display:flex;justify-content:space-between;gap:12px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line-2)}
 
 @media print{
   @page{size:A4 landscape;margin:12mm}
   .rail,.topbar,.controls{display:none!important}
+  .print-mark{display:block;position:fixed;right:0;bottom:0;font-size:9px;font-weight:700;color:#7a4d00}
   .shell{display:block}
   body{background:#fff;print-color-adjust:exact;-webkit-print-color-adjust:exact}
   .content{display:block;max-width:none;padding:0}
@@ -69,7 +96,9 @@ table.grid td:last-child{text-align:left}
   .cover,.form{break-before:page}
   .cover{break-before:auto;break-after:page}
   .scroll{overflow:visible}
-  tr,.sheet h3{break-inside:avoid}
+  tr,.sheet h3,.sheet h4{break-inside:avoid}
+  .newpage{break-before:page}
+  h2,h3,h4{break-after:avoid}
   .chart{height:260px;width:240mm}
   .chart canvas{max-width:100%!important;max-height:260px!important}
 }

@@ -1,5 +1,20 @@
-product_id,material,mass_kg_per_unit,factor_id,dqr
-P-FLANGE,Carbon steel bar,3.7,steel,secondary
-P-BRACKET,Steel sheet,0.85,steel,secondary
-P-HOUSING,Cast steel,2.05,steel,secondary
-P-VALVE,Cast steel,2.55,steel,secondary
+product_id,material,mass_kg_per_unit,factor_id,stage,dqr
+P-PICKLED,Hot-rolled coil,1000,steel,intake,secondary
+P-PICKLED,Inbound freight (t-km),420,freight_road,intake,secondary
+P-PICKLED,Hydrochloric acid,17,hcl,PKL-01,secondary
+P-PICKLED,Process water,0.45,water,route,secondary
+P-CRC,Hot-rolled coil,1000,steel,intake,secondary
+P-CRC,Inbound freight (t-km),420,freight_road,intake,secondary
+P-CRC,Hydrochloric acid,17,hcl,PKL-01,secondary
+P-CRC,Process water,0.9,water,route,secondary
+P-GI,Hot-rolled coil,1000,steel,intake,secondary
+P-GI,Inbound freight (t-km),420,freight_road,intake,secondary
+P-GI,Hydrochloric acid,17,hcl,PKL-01,secondary
+P-GI,Zinc,21,zinc,FUR-03,secondary
+P-GI,Process water,1.35,water,route,secondary
+P-PPGI,Hot-rolled coil,1000,steel,intake,secondary
+P-PPGI,Inbound freight (t-km),420,freight_road,intake,secondary
+P-PPGI,Hydrochloric acid,17,hcl,PKL-01,secondary
+P-PPGI,Zinc,21,zinc,FUR-03,secondary
+P-PPGI,Paint and primer,14,paint,CCL-04,secondary
+P-PPGI,Process water,1.8,water,route,secondary
