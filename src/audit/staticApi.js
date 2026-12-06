@@ -1,6 +1,6 @@
 // Stands in for the server on GitHub Pages: no passwords, no AI, data stays in this browser.
 import { applyEdit } from './rules.js'
-import { BLANK, SAMPLE } from './sample.js'
+import { BLANK, SAMPLE, upgrade } from './sample.js'
 
 const KEY = 'karbon-audit-demo'
 const NAMES = { manager: 'Ramesh Nandkumar', auditor: 'Priya Sharma' }
@@ -8,7 +8,7 @@ const fail = (status, message) => Object.assign(new Error(message), { status })
 const load = () => {
   try {
     const s = JSON.parse(localStorage.getItem(KEY))
-    if (s?.audit?.meta && s.version) return s
+    if (s?.audit?.meta && s.version) return { ...s, audit: upgrade(s.audit) }
   } catch { /* corrupt or blocked storage: start fresh */ }
   return { role: null, version: 1, audit: SAMPLE }
 }

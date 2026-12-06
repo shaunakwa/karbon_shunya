@@ -11,7 +11,7 @@ const ACCOUNTS = [
   { username: 'manager', label: 'Energy Manager', desc: 'Plant, energy and machine data' },
   { username: 'auditor', label: 'Auditor', desc: 'Review, AI drafting and sign-off' },
 ]
-const POINTS = ['Every calculation shown with its formula', 'AI drafts the narrative, the auditor decides', '11-section report with Form 1 and Form 2']
+const POINTS = ['Every calculation shown with its formula', 'AI drafts the narrative, the auditor decides', '11-section report with Form 1, 2 and 3']
 const SCOPES = [['Scope 1', 62, '0s'], ['Scope 2', 84, '.12s'], ['Scope 3', 46, '.24s'], ['Energy', 96, '.36s'], ['Machines', 70, '.48s']]
 
 function Hero() {
@@ -66,6 +66,7 @@ export default function Login({ onEnter, offline }) {
         <form className="lg-card" onSubmit={submit} aria-labelledby="lg-heading">
           <p className="lg-kicker">Welcome back</p>
           <h2 id="lg-heading">Sign in to your plant</h2>
+          <p className="lg-note">JSW Steel Coated Products Ltd. · illustrative sample data, not actual company data</p>
 
           {STATIC ? (
             <div className="lg-roles" role="group" aria-label="Choose a demo role">
@@ -74,7 +75,7 @@ export default function Login({ onEnter, offline }) {
                   <b>{name}</b><span>{desc}</span>
                 </button>
               ))}
-              <p className="lg-note">Online demo on synthetic data. No password needed, changes stay in this browser, and AI drafting is off.</p>
+              <p className="lg-note">Online demo on illustrative sample data. No password needed, changes stay in this browser, and AI drafting is off.</p>
             </div>
           ) : (
             <>

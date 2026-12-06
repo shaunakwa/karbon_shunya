@@ -1,8 +1,8 @@
 asset_id,name,type,activity_type,output_unit,benchmark_per_unit,color
-CNC-01,CNC Lathe #1,Machining,electricity,pcs,6,#157a52
-FUR-02,Induction Furnace,Melting,electricity,pcs,57,#b4472e
-INJ-03,Injection Moulder,Moulding,electricity,pcs,0.9,#c0851a
-CMP-04,Air Compressor,Utility,electricity,m3,0.12,#2f7f9e
-BLR-05,Steam Boiler,Utility,diesel,t steam,70,#7a5cb4
-WLD-06,Welding Station,Fabrication,electricity,joints,1.4,#0f9e6e
-PCL-07,Powder Coating Line,Finishing,electricity,pcs,3.5,#c94f7c
+PKL-01,Pickling Line,Pickling,electricity,t,18.4,#157a52
+CRM-02,Cold Rolling Mill,Rolling,electricity,t,13.5,#6b5b95
+FUR-03,CGL Annealing Furnace,Galvanizing,rlng,t,0.362,#b4472e
+CCL-04,CCL Curing Oven,Colour coating,rlng,t,0.468,#c0851a
+CMP-05,Air Compressor Station,Utility,electricity,m3,0.096,#2f7f9e
+BLR-06,Process Steam Boiler,Utility,rlng,t steam,2.14,#7a5cb4
+CWP-07,Cooling Water Pumps,Utility,electricity,m3,0.225,#0f9e6e

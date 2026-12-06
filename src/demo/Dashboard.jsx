@@ -10,7 +10,7 @@ export default function Dashboard({ data, model, filters, role, resolve }) {
   const { pending } = data
   return (
     <>
-      <p className="note"><b>Synthetic sample data</b> · {day(s.range.from)} to {day(s.range.to)}</p>
+      <p className="note"><b>Illustrative sample data</b> · {day(s.range.from)} to {day(s.range.to)}</p>
       <section className="cluster" aria-label="Net carbon footprint">
         <div className="net">
           <p className="lbl">Net carbon footprint · {filters.period.toLowerCase()}</p>

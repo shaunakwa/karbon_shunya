@@ -1,32 +1,34 @@
 import { useMemo } from 'react'
 import { Plot } from '../demo/charts.jsx'
-import { DUMMY, fmt } from './calc.js'
+import { VERIFY, fmt } from './calc.js'
 
 export const PALETTE = ['#157a52', '#2f7f9e', '#c0851a', '#6b5b95', '#2fbf78', '#8a958f', '#26463b', '#d9a441']
 
-export const Value = ({ v, dp }) => (v === null || v === undefined || v === '' ? <mark className="dummy">{DUMMY}</mark> : typeof v === 'number' ? fmt(v, dp) : v)
+// Missing data leaves the cell empty; calculations and headline figures flag it instead.
+export const Value = ({ v, dp }) => (v === null || v === undefined || v === '' ? null : typeof v === 'number' ? fmt(v, dp) : v)
+export const Flag = ({ children }) => <mark className="flag">{VERIFY}{children}</mark>
 
 export const Calc = ({ c }) => (
   <li className="calc">
     <b>{c.label}</b>
     <span>Formula: {c.formula}</span>
     <span>Inputs: {c.substitution}</span>
-    <span>Result: <strong><Value v={c.value} dp={c.dp} /> {c.unit}</strong></span>
+    <span>Result: {c.value === null ? <Flag /> : <strong><Value v={c.value} dp={c.dp} /> {c.unit}</strong>}</span>
   </li>
 )
 export const Calcs = ({ items, title = 'Worked calculations' }) => (
   <div className="calcs"><h4>{title}</h4><ul>{items.filter(Boolean).map((c, i) => <Calc key={i} c={c} />)}</ul></div>
 )
 
-export function Table({ head, rows, caption }) {
+export function Table({ head, rows, caption, wide }) {
   return (
     <div className="scroll">
-      <table className="grid">
+      <table className={wide ? 'grid wide' : 'grid'}>
         {caption && <caption>{caption}</caption>}
         <thead><tr>{head.map((h) => <th key={h} scope="col">{h}</th>)}</tr></thead>
         <tbody>
           {rows.length ? rows.map((r, i) => <tr key={i}>{r.map((v, j) => <td key={j}><Value v={v} /></td>)}</tr>)
-            : <tr><td colSpan={head.length}><mark className="dummy">{DUMMY}</mark> No entries yet.</td></tr>}
+            : <tr><td colSpan={head.length}>No entries yet.</td></tr>}
         </tbody>
       </table>
     </div>
@@ -44,10 +46,10 @@ function Chart({ spec, label }) {
 
 export const share = (labels, values, label) => <Chart label={label} spec={{ type: 'doughnut', data: { labels, datasets: [{ data: values.map(round), backgroundColor: PALETTE }] }, options: { cutout: 0, animation: false } }} />
 
-export const bars = (labels, datasets, unit, label, colors) => <Chart label={label} spec={{
+export const bars = (labels, datasets, unit, label, { colors, stacked } = {}) => <Chart label={label} spec={{
   type: 'bar',
-  data: { labels, datasets: datasets.map(([name, values], i) => ({ label: name, data: values.map(round), backgroundColor: colors ?? PALETTE[i] })) },
-  options: { animation: false, scales: { y: axis(unit) } },
+  data: { labels, datasets: datasets.map(([name, values], i) => ({ label: name, data: values.map(round), backgroundColor: colors?.[i] ?? PALETTE[i] })) },
+  options: { animation: false, scales: { x: { stacked: Boolean(stacked) }, y: axis(unit, { stacked: Boolean(stacked) }) } },
 }} />
 
 export const lines = (labels, series, label) => {

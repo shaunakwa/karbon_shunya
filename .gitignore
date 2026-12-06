@@ -8,6 +8,7 @@ dist/
 # secrets
 .env
 .env.*
+.env*
 !.env.example
 
 # private uploads and client data: this repository is public
