@@ -156,9 +156,10 @@ export function start({ port = Number(process.env.PORT) || 8787, database = join
     }
     if (path === '/api/approve' && req.method === 'POST') {
       if (role !== 'auditor') throw fail(403, 'Only the auditor can issue the report')
-      const { name } = await body(req)
+      const { name, aea, designation } = await body(req)
       if (typeof name !== 'string' || !name.trim()) throw fail(400, 'Enter the signing auditor name')
-      return send(write({ ...read().audit, approval: { by: name.trim().slice(0, 100), at: new Date().toISOString() } }))
+      if (typeof aea !== 'string' || !aea.trim()) throw fail(400, 'Enter the accreditation number')
+      return send(write({ ...read().audit, approval: { by: name.trim().slice(0, 100), aea: aea.trim().slice(0, 40), designation: typeof designation === 'string' ? designation.trim().slice(0, 100) : '', at: new Date().toISOString() } }))
     }
     if (path === '/api/ai' && req.method === 'POST') {
       if (role !== 'auditor') throw fail(403, 'Only the auditor can run AI drafting')

@@ -80,7 +80,9 @@ table.grid td:last-child{text-align:left}
 .sec table.wide{font-size:9.5px;table-layout:fixed}
 table.grid.wide th,table.grid.wide td{padding:3px 4px;overflow-wrap:anywhere}
 .print-mark{display:none}
-.sign{display:grid;gap:22px;margin-top:20px}
+.sign{display:grid;gap:22px;margin-top:20px;break-inside:avoid;page-break-inside:avoid}
+.sign .signed{display:grid;gap:3px}
+.e-sign{display:block;border-top:1px solid var(--line);padding-top:3px;font-size:10px;color:var(--muted)}
 .suggest{display:flex;justify-content:space-between;gap:12px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line-2)}
 
 @media print{
