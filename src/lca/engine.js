@@ -32,18 +32,34 @@ const SCORE = { measured: 1, metered: 2, secondary: 3, allocated: 4 }
 const RATING = (s) => (s <= 1.5 ? 'A' : s <= 2.3 ? 'B' : s <= 3.2 ? 'C' : 'D')
 
 // `rows` are the approved ledger readings; `lm` is lcaModel output.
-export function computeBatch(wo, lm, rows) {
+export function computeBatch(wo, lm, rows, options = {}) {
   const inMonth = (r) => r.date.startsWith(wo.month)
   const tagged = rows.filter((r) => inMonth(r) && r.job_id === wo.job_id)
   const parts = [] // every emission contribution, with its lineage
 
   // Materials from the BOM, scaled up for scrap (extra input the batch consumed).
+  // A material with a validated returned-material row is split into a virgin part and a returned part.
+  const returns = options.returns ?? []
+  const withReturns = options.apply !== false
+  const same = (x, y) => String(x).trim().toLowerCase() === String(y).trim().toLowerCase()
   const materialMass = 1 + wo.product.scrap_rate
   for (const b of lm.bomByProduct[wo.product_id] ?? []) {
     const qty = b.mass_kg_per_unit * materialMass * wo.good_units
-    parts.push({ stage: 'Materials', label: `${b.material}`, scope: b.factor.scope, quality: 'secondary', at: b.stage, quantity: qty, unit: b.factor.unit,
-      kgco2e: emit(b.factor, qty), basis: `${qty.toFixed(0)} ${b.factor.unit} × ${b.factor.kgco2e_per_unit} (${b.factor.activity_type} ${b.factor.version})`,
-      factor_id: b.factor.activity_type, factor_version: b.factor.version })
+    const ret = returns.find((r) => same(r.material, b.material))
+    const base = { stage: 'Materials', scope: b.factor.scope, quality: 'secondary', at: b.stage, unit: b.factor.unit, factor_id: b.factor.activity_type }
+    if (!ret) {
+      parts.push({ ...base, label: `${b.material}`, quantity: qty, kgco2e: emit(b.factor, qty), basis: `${qty.toFixed(0)} ${b.factor.unit} × ${b.factor.kgco2e_per_unit} (${b.factor.activity_type} ${b.factor.version})`, factor_version: b.factor.version })
+      continue
+    }
+    // Returned material is not zero carbon: it is taken off the virgin input and added back with its own factor.
+    const back = withReturns ? qty * ret.share : 0
+    const virgin = qty - back
+    parts.push({ ...base, label: `${b.material} (virgin)`, quantity: virgin, kgco2e: virgin * ret.virginEf, basis: `${virgin.toFixed(0)} ${b.factor.unit} × ${ret.virginEf} (entered)`, factor_version: 'entered' })
+    if (back > 0) {
+      parts.push({ ...base, label: `${b.material} (returned from ${ret.from})`, quantity: back, kgco2e: back * ret.returnedEf, returned: true, basis: `${back.toFixed(0)} ${b.factor.unit} × ${ret.returnedEf} (entered)`, factor_version: 'entered' })
+      const tkm = ret.returnedTonnes ? (ret.tkm * (back / 1000)) / ret.returnedTonnes : 0
+      if (tkm > 0) parts.push({ ...base, label: 'Return transport', factor_id: 'return_transport', quantity: tkm, unit: 't-km', returned: true, kgco2e: tkm * ret.transportEf, basis: `${tkm.toFixed(0)} t-km × ${ret.transportEf} (entered)`, factor_version: 'entered' })
+    }
   }
   // Process energy tagged to this batch (primary telemetry).
   for (const r of tagged) {
@@ -136,7 +152,8 @@ const total = (list, pick) => list.reduce((a, x) => a + pick(x), 0)
 export function buildChain(result, lm, { edits = {}, autoChain = true, boundary = 'cradle' } = {}) {
   const { wo, parts } = result
   const route = (wo.product.route || '').split('|').filter(Boolean)
-  const good = wo.good_units
+  // Tonnes come from units × the product's own unit mass, so there is one source for mass.
+  const good = (wo.good_units * wo.product.unit_mass_kg) / 1000
   const loss = (good * wo.product.scrap_rate) / Math.max(route.length, 1)
   const waterParts = parts.filter((p) => p.factor_id === 'water')
   const water = total(waterParts, (p) => p.quantity)
@@ -166,32 +183,32 @@ export function buildChain(result, lm, { edits = {}, autoChain = true, boundary 
   // Coil and freight follow the tonnage entering the first line.
   const scale = first.base.input ? first.input / first.base.input : 1
   const overhead = result.poolTotal * result.shares.machine_hours
-  const lineInput = total(stages.filter((s) => route.includes(s.id)), (s) => s.base.input)
+  const overheadList = Object.entries(result.pool).map(([name, p]) => ({ name, kgco2e: p.kgco2e * result.shares.machine_hours }))
   for (const s of stages) {
     const materials = total(parts.filter((p) => p.stage === 'Materials' && p.factor_id !== 'water' && p.at === s.id), (p) => p.kgco2e) * (s.id === 'intake' ? scale : 1)
       + s.water * (lm.factor.water?.kgco2e_per_unit ?? 0)
     const process = s.kwh * lm.factor.electricity.kgco2e_per_unit + s.gas * lm.factor.rlng.kgco2e_per_unit
-    const share = route.includes(s.id) && lineInput ? s.base.input / lineInput : 0
     s.materials = boundary === 'cradle' ? materials : 0
     s.process = process
-    s.overhead = overhead * share
-    s.kgco2e = s.materials + s.process + s.overhead
+    s.kgco2e = s.materials + s.process // facility overhead is shown on its own line, not inside a stage
     s.unaccounted = s.input - s.output - (s.id === 'intake' ? 0 : s.scrap)
     s.breaks = s.index > 0 ? s.input - stages[s.index - 1].output : 0
   }
   const sum = (key) => total(stages, (s) => s[key])
   const finished = stages.at(-1).output
-  const kg = sum('kgco2e')
-  const per = (value) => (finished ? value / finished : null)
+  const stageTotal = sum('kgco2e')
+  const kg = stageTotal + overhead
+  const units = (finished * 1000) / wo.product.unit_mass_kg
+  const per = (value) => (units ? value / units : null)
   const scope1 = total(stages, (s) => s.gas * lm.factor.rlng.kgco2e_per_unit) + result.poolScope[1] * result.shares.machine_hours
   const precursor = total(parts.filter((p) => p.factor_id === 'steel'), (p) => p.kgco2e) * scale
   const unaccounted = total(stages, (s) => Math.abs(s.unaccounted) + Math.abs(s.breaks))
   return {
-    stages, boundary, total: kg, materials: sum('materials'), process: sum('process'), overhead: sum('overhead'),
+    stages, boundary, total: kg, stageTotal, materials: sum('materials'), process: sum('process'), overhead, overheadList,
     finished, perUnit: per(kg), scrap: sum('scrap'), rawIn: first.input,
     transfer: total(stages.slice(1, -2), (s) => s.output),
     cbamPerUnit: result.covered ? per(scope1 + precursor) : null,
-    perUnitUnder: Object.fromEntries(Object.entries(result.shares).map(([k, share]) => [k, per(kg - sum('overhead') + result.poolTotal * share)])),
+    perUnitUnder: Object.fromEntries(Object.entries(result.shares).map(([k, share]) => [k, per(kg - overhead + result.poolTotal * share)])),
     unaccounted, balanced: unaccounted < 0.5,
   }
 }
@@ -205,10 +222,11 @@ export function fixes(result, chain, lm, annualUnits) {
   const list = []
   const add = (id, title, finding, percent, quantity, unit, kg, rate, investment) => {
     if (!(quantity > 0) || !chain.finished) return
-    const perUnit = kg / chain.finished
-    const lakh = (quantity / chain.finished) * annualUnits * rate / 1e5
+    const units = (chain.finished * 1000) / result.wo.product.unit_mass_kg
+    const perUnit = kg / units
+    const lakh = (quantity / units) * annualUnits * rate / 1e5
     list.push({ id, title, finding, perUnit, lakh, investment, payback: lakh > 0 ? (investment / lakh) * 12 : null,
-      formula: `${percent} % assumption: ${quantity.toFixed(1)} ${unit} saved in the batch; kgCO₂e/t = ${kg.toFixed(0)} / ${chain.finished.toFixed(0)}; Rs lakh/yr = ${(quantity / chain.finished).toFixed(4)} ${unit}/t × ${annualUnits.toFixed(0)} t × Rs ${rate} / 1,00,000` })
+      formula: `${percent} % assumption: ${quantity.toFixed(1)} ${unit} saved in the batch; kgCO₂e per unit = ${kg.toFixed(0)} / ${units.toFixed(0)}; Rs lakh/yr = ${(quantity / units).toFixed(4)} ${unit} per unit × ${annualUnits.toFixed(0)} units × Rs ${rate} / 1,00,000` })
   }
   const worst = [...lines].sort((a, b) => b.scrap - a.scrap)[0]
   if (worst && chain.boundary === 'cradle') {

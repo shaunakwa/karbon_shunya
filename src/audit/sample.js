@@ -93,6 +93,14 @@ export const SAMPLE = {
     { category: '9 Downstream transportation', activity: 'Finished coil dispatch by road', quantity: '70400000', unit: 't-km', ef: '0.1', source: 'Standard Default — Auditor to Verify with Site/Supplier Data', status: 'Standard default' },
     { category: '12 End-of-life treatment of sold products', activity: 'Recycling of sold coated steel', quantity: '88000', unit: 't', ef: '25', source: 'Standard Default — Auditor to Verify with Site/Supplier Data', status: 'Standard default' },
   ],
+  secondLife: [
+    { name: 'Old cooling water pump (illustrative)', rated: '55', age: '14', condition: 'Fair', status: 'Being replaced', oldEff: '78', newEff: '88', duty: 'Standby for the pickling rinse line', hours: '1200', load: '70', embodied: '2400', embodiedSource: 'Illustrative: verify with the maker EPD', resale: '', scrapValue: '', refrigerant: 'No' },
+    { name: 'Old air conditioning unit (illustrative)', rated: '22', age: '16', condition: 'Poor', status: 'Spare', oldEff: '60', newEff: '85', duty: 'None', hours: '2000', load: '60', embodied: '3100', embodiedSource: 'Illustrative: verify with the maker EPD', resale: '', scrapValue: '', refrigerant: 'Yes' },
+  ],
+  returns: [
+    { material: 'Hot-rolled coil', total: '1000', returned: '50', from: 'Customer cut-offs (illustrative)', use: 'Reused directly at this plant', virginEf: '2.3', virginSource: 'Illustrative: same as the standard default', returnedEf: '0.6', returnedSource: 'Illustrative: verify with supplier data', tkm: '', transportEf: '', evidence: 'RET-2025-001' },
+    { material: 'Zinc', total: '100', returned: '12', from: 'Galvanizing dross', use: 'Sent to another plant for remelting', virginEf: '3.86', virginSource: 'Illustrative: verify', returnedEf: '1.2', returnedSource: 'Illustrative: verify', tkm: '', transportEf: '', evidence: 'RET-2025-002' },
+  ],
   previous: [
     { measure: 'Variable frequency drive on cooling water pump', equipment: 'Cooling water pumps', year: '2022-23', estSaving: '14', investment: '9', status: 'Implemented', actualElec: '152000', actualThermal: '', remarks: 'Verified from sub-meter' },
     { measure: 'Annealing furnace insulation repair', equipment: 'CGL annealing furnace', year: '2022-23', estSaving: '32', investment: '18', status: 'Partially implemented', actualElec: '', actualThermal: '1900', remarks: 'Balance work in next shutdown' },
@@ -120,7 +128,7 @@ export const BLANK = {
   company: blankRow(SAMPLE.company), framework: FRAMEWORK, schedule: [], instruments: [], processes: [],
   monthly: MONTHS.map((month) => ({ month, kwh: '', gas: '', l1: '', l2: '', l3: '', diesel: '', lpg: '', fo: '', coal: '' })),
   sources: SAMPLE.sources.map((s) => ({ ...s, qty: '', rate: '', qtyPower: '', qtyProcess: '', qtyRaw: '' })),
-  machines: [], motors: [], scope3: [], previous: [], oven: blankRow(SAMPLE.oven), power: blankRow(SAMPLE.power),
+  machines: [], motors: [], scope3: [], secondLife: [], returns: [], previous: [], oven: blankRow(SAMPLE.oven), power: blankRow(SAMPLE.power),
   pm: { machine: '', hours: '', ul: '', ll: '', readings: [] }, encon: [], lca: blankRow(SAMPLE.lca), quality: '', enclosures: SAMPLE.enclosures,
 }
 
@@ -130,7 +138,7 @@ const fill = (defaults, row) => ({ ...defaults, ...row })
 // Brings a stored audit up to the current shape. The earlier built-in sample is replaced by the current one.
 export function upgrade(audit) {
   if (audit.meta?.client === OLD_SAMPLE) return SAMPLE
-  if (audit.scope3 && audit.previous && audit.framework) return audit
+  if (audit.scope3 && audit.previous && audit.framework) return audit.secondLife && audit.returns ? audit : { ...audit, secondLife: audit.secondLife ?? [], returns: audit.returns ?? [] }
   return {
     ...audit,
     meta: fill({ sample: false }, audit.meta),
@@ -141,5 +149,7 @@ export function upgrade(audit) {
     machines: audit.machines.map((m) => fill({ mfaIn: '', mfaOut: '', mfaWaste: '', lifeStage: '', nineR: '' }, m)),
     scope3: audit.scope3 ?? [],
     previous: audit.previous ?? [],
+    secondLife: audit.secondLife ?? [],
+    returns: audit.returns ?? [],
   }
 }

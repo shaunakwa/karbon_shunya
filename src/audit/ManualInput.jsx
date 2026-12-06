@@ -4,8 +4,8 @@ import { VERIFY, fmt, num } from './calc.js'
 import { BLANK, FACTOR_STATUS, LIFE_STAGES, NINE_R, SCOPE3_CATEGORIES } from './sample.js'
 import { Calcs, Table } from './parts.jsx'
 
-const col = (key, label, type = 'text', options) => ({ key, label, type, options })
-const n = (key, label) => col(key, label, 'number')
+export const col = (key, label, type = 'text', options) => ({ key, label, type, options })
+export const n = (key, label) => col(key, label, 'number')
 const PROCESS = [col('name', 'Process / machine'), col('auxiliary', 'Auxiliary?', 'select', ['No', 'Yes']), col('description', 'Notes'), col('input', 'Input material'), n('inputQty', 'Input (MT)'), col('output', 'Output / intermediate'), n('outputQty', 'Output (MT)'), n('waste', 'Waste / scrap (MT)'), col('energy', 'Energy streams')]
 const SOURCE = [col('name', 'Energy source'), col('category', 'Type', 'select', ['grid', 'captive', 'renewable', 'solid', 'liquid', 'gas']), col('unit', 'Unit'), n('qty', 'Annual qty (blank = monthly total)'), n('gcv', 'GCV (kcal/unit)'), n('ef', 'EF (kg CO2e/unit)'), col('efSource', 'EF source'), n('rate', 'Cost (Rs/unit)'), n('qtyPower', 'Qty for power'), n('qtyProcess', 'Qty for process heat'), n('qtyRaw', 'Qty as raw material'), col('monthKey', 'Monthly column', 'select', ['', 'kwh', 'gas', 'diesel', 'lpg', 'fo', 'coal']), col('status', 'Factor status', 'select', FACTOR_STATUS)]
 const MACHINE = [col('name', 'Machine'), col('line', 'Line'), n('kwh', 'Electricity (kWh/yr)'), n('gas', 'Gas (MMBTU/yr)')]
@@ -68,7 +68,7 @@ function Field({ label, value, onChange, type = 'text' }) {
   )
 }
 
-function Rows({ title, hint, columns, rows, change, fixed, blank, extra, computed = [] }) {
+export function Rows({ title, hint, columns, rows, change, fixed, blank, extra, computed = [] }) {
   const [message, setMessage] = useState('')
   const set = (i, key, value) => change((list) => { list[i][key] = value })
   const add = (values = {}) => ({ ...Object.fromEntries(columns.map((c) => [c.key, c.type === 'select' ? c.options[0] : ''])), ...blank, ...values })
@@ -236,7 +236,8 @@ export default function ManualInput({ audit, result, update, action, role }) {
         <Rows title="Machine life cycle stage, 9R strategy and material flow" hint="One row per machine listed under Machines & motors. Leave material blank for utilities that carry no product." fixed columns={CIRCULAR} rows={audit.machines} change={(fn) => update((a) => fn(a.machines))}
           computed={[['Unaccounted (MT)', (_, i) => fmt(result.machines[i]?.mfa?.unaccounted.value ?? null, 1)]]} />
         {rows('Action taken on previous audit recommendations (Form 3)', 'previous', PREVIOUS, { computed: [['Achieved (Rs Lakh/yr)', (_, i) => fmt(result.previous[i]?.achieved?.value ?? null, 2)]] })}
-        {fields('Life cycle assessment definition', 'lca', Object.keys(BLANK.lca).map((k) => [k, { goal: 'Goal', scope: 'Scope', boundary: 'System boundary', unit: 'Functional unit' }[k], 'text']))}
+        {fields('Plant-level carbon intensity (gate-to-gate)', 'lca', Object.keys(BLANK.lca).map((k) => [k, { goal: 'Goal', scope: 'Scope', boundary: 'System boundary', unit: 'Functional unit' }[k], 'text']))}
+        <p className="note">This is the plant-level figure for the whole site. Product footprints, material flow and circularity are on the <a href="#/lca">LCA page</a>.</p>
         <section className="card stack"><h2>Data quality, assumptions and enclosures</h2>
           <label className="stack">Assumptions and uncertainty<textarea rows="4" value={audit.quality} onChange={(e) => update((a) => { a.quality = e.target.value })} /></label>
         </section>
