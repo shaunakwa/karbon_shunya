@@ -35,6 +35,11 @@ export async function staticApi(path, body) {
     return store(applyEdit(state.role, state.audit, body.audit))
   }
   if (path === 'reset') { auditorOnly(); return store(body.kind === 'blank' ? BLANK : body.kind === 'jsw' ? SAMPLE_JSW : SAMPLE) }
-  if (path === 'approve') { auditorOnly(); return store({ ...state.audit, approval: { by: body.name.trim().slice(0, 100), at: new Date().toISOString() } }) }
+  if (path === 'approve') {
+    auditorOnly()
+    if (typeof body.name !== 'string' || !body.name.trim()) throw fail(400, 'Enter the signing auditor name')
+    if (typeof body.aea !== 'string' || !body.aea.trim()) throw fail(400, 'Enter the accreditation number')
+    return store({ ...state.audit, approval: { by: body.name.trim().slice(0, 100), aea: body.aea.trim().slice(0, 40), designation: typeof body.designation === 'string' ? body.designation.trim().slice(0, 100) : '', at: new Date().toISOString() } })
+  }
   throw fail(400, 'AI drafting is not available in the online demo. Run the app locally to use it.')
 }

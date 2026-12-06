@@ -64,8 +64,14 @@ test('server: login, role rules and stale saves', async () => {
     const auditor = (await call('login', { body: { username: 'auditor', password: 'a-test' } })).cookie
     assert.equal((await call('approve', { cookie: manager, body: { name: 'x' } })).status, 403)
     assert.equal((await call('ai', { cookie: manager, body: {} })).status, 403)
-    const signed = (await call('approve', { cookie: auditor, body: { name: 'A. Auditor' } })).data
+    assert.equal((await call('approve', { cookie: manager, body: { name: 'A. Auditor', aea: 'AEA-0001' } })).status, 403)
+    assert.equal((await call('approve', { cookie: auditor, body: { name: 'A. Auditor' } })).status, 400) // no accreditation number
+    assert.equal((await call('approve', { cookie: auditor, body: { name: 'A. Auditor', aea: '  ' } })).status, 400)
+    const signed = (await call('approve', { cookie: auditor, body: { name: 'A. Auditor', aea: 'AEA-0001', designation: 'Accredited Energy Auditor' } })).data
     assert.equal(signed.audit.approval.by, 'A. Auditor')
+    assert.equal(signed.audit.approval.aea, 'AEA-0001')
+    assert.equal(signed.audit.approval.designation, 'Accredited Energy Auditor')
+    assert.ok(!Number.isNaN(Date.parse(signed.audit.approval.at)))
     const edit = structuredClone(signed.audit)
     edit.encon.push({ title: 'New', status: 'accepted' })
     const saved = (await call('audit', { cookie: manager, method: 'PUT', body: { version: signed.version, audit: edit } })).data

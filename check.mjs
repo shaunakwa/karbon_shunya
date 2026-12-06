@@ -103,15 +103,31 @@ for (const width of [1280, 360]) {
     expect((await page.locator('.sample-mark').count()) >= 1, 'sample watermark missing')
     expect((await page.locator('.sec').count()) >= 14, 'report sections missing')
     expect((await page.locator('.watermark').count()) === 1, 'unsigned report must be a draft')
+    // Sign-off needs an accreditation number; the signature then fills Form 1 and Form 2, and the Energy Manager lines stay blank.
     await page.getByLabel('Signing auditor name').fill('Check Auditor')
+    expect(await page.getByRole('button', { name: 'Sign off report' }).isDisabled(), 'sign-off allowed without an accreditation number')
+    await page.getByLabel('Accreditation number').fill('AEA-0001')
+    await page.getByLabel('Designation').fill('Accredited Energy Auditor')
     await page.getByRole('button', { name: 'Sign off report' }).click()
     await page.getByText(/Issued · signed off by Check Auditor/).waitFor({ timeout: 5000 })
+    expect((await page.getByText('Digitally signed by Check Auditor (AEA-0001), Accredited Energy Auditor').count()) === 2, 'signature missing from Form 1 or Form 2')
+    expect(/\d{2}-\d{2}-\d{4}, \d{2}:\d{2} IST/.test(await page.locator('.form').first().innerText()), 'IST date missing')
+    expect((await page.getByTestId('manager-line').evaluateAll((l) => l.every((x) => x.textContent.endsWith('______________')))) === true, 'Energy Manager line was filled')
     await fits('report')
     await shot('report')
     if (width > 1000) {
       await page.emulateMedia({ media: 'print' })
       await page.pdf({ path: '.screenshots/report.pdf', format: 'A4', landscape: true, printBackground: true, preferCSSPageSize: true })
       await page.emulateMedia({ media: 'screen' })
+      // The signature block must not split: every PDF page that has the signature line also has the Date line.
+      const { getDocument } = await import('pdfjs-dist/legacy/build/pdf.mjs')
+      const doc = await getDocument({ data: new Uint8Array(readFileSync('.screenshots/report.pdf')) }).promise
+      let signed = 0
+      for (let i = 1; i <= doc.numPages; i++) {
+        const text = (await (await doc.getPage(i)).getTextContent()).items.map((x) => x.str).join(' ')
+        if (text.includes('Digitally signed by Check Auditor')) { signed++; expect(/Date: .*\d{2}-\d{2}-\d{4}/.test(text), `signature split from its date on PDF page ${i}`) }
+      }
+      expect(signed === 2, `expected the signature on 2 PDF pages, got ${signed}`)
     }
     await go('Ledger overview')
     await page.getByTestId('total').waitFor()
@@ -352,8 +368,10 @@ if (local) {
     if ((await page.getByLabel('Client / designated consumer').inputValue()) !== 'Static Check Plant') problems.push('edit did not persist')
     await page.getByRole('link', { name: 'Audit report' }).click()
     await page.getByLabel('Signing auditor name').fill('Check Auditor')
+    await page.getByLabel('Accreditation number').fill('AEA-0001')
     await page.getByRole('button', { name: 'Sign off report' }).click()
     await page.getByText(/Issued · signed off by Check Auditor/).waitFor({ timeout: 5000 })
+    if ((await page.getByText('Digitally signed by Check Auditor (AEA-0001)').count()) !== 2) problems.push('static demo: signature missing from Form 1 or Form 2')
   } catch (e) { problems.push(e.message.split('\n')[0]) }
   console.log('static demo', problems.length ? problems : 'ok')
   failed ||= problems.length > 0
